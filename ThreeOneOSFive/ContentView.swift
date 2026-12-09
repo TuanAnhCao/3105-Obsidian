@@ -65,6 +65,8 @@ struct ThreeOneOSFiveHubView: View {
     @State private var tabNavigation: AppTabNavigationState
     @State private var showSettings = false
     @State private var showLogs = false
+    @State private var updateOffer: AppUpdateChecker.Offer?
+    @State private var didCheckUpdate = false
     @Namespace private var tabHighlightNamespace
 
     init() {
@@ -117,11 +119,34 @@ struct ThreeOneOSFiveHubView: View {
         }
         .onAppear {
             tabNavigation.reconcileSelection(with: featureVisibility)
+            if !didCheckUpdate {
+                didCheckUpdate = true
+                checkForUpdate()
+            }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showLogs) { LogView() }
+        .alert(item: $updateOffer) { offer in
+            Alert(
+                title: Text(language.text("update.title")),
+                message: Text(language.text("update.message", offer.version)),
+                primaryButton: .default(Text(language.text("update.agree"))) {
+                    UIApplication.shared.open(offer.url)
+                },
+                secondaryButton: .cancel(Text(language.text("update.dismiss"))) {
+                    AppUpdateChecker.dismiss(version: offer.version)
+                }
+            )
+        }
         .patchStorePresentation(patchStore)
         .repositoryStorePresentation(repositoryStore, patchStore: patchStore)
+    }
+
+    private func checkForUpdate() {
+        Task {
+            guard let offer = await AppUpdateChecker.check() else { return }
+            await MainActor.run { updateOffer = offer }
+        }
     }
 
     private var compactLayout: some View {
