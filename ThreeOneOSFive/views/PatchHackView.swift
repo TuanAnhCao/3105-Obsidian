@@ -1,0 +1,681 @@
+import SwiftUI
+import UIKit
+
+private enum PatchHackPalette {
+    static let background = Color(red: 0.027, green: 0.043, blue: 0.035)          // #070B09
+    static let card = Color(red: 0.055, green: 0.086, blue: 0.071)                // #0E1612
+    static let cardInner = Color(red: 0.043, green: 0.071, blue: 0.059)           // #0B120F
+    static let cardBorder = Color(red: 0.114, green: 0.176, blue: 0.145)          // #1D2D25
+    static let chipBg = Color(red: 0.075, green: 0.114, blue: 0.094)              // #131D18
+    static let chipBorder = Color(red: 0.145, green: 0.235, blue: 0.192)          // #253C31
+    static let neon = Color(red: 0.067, green: 0.910, blue: 0.486)                // #11E87C
+    static let neonBright = Color(red: 0.118, green: 0.949, blue: 0.514)          // #1EF283
+    static let neonDim = Color(red: 0.063, green: 0.165, blue: 0.114)             // #102A1D
+    static let neonBorder = Color(red: 0.110, green: 0.341, blue: 0.227)          // #1C573A
+    static let restoreBg = Color(red: 0.149, green: 0.071, blue: 0.078)           // #261214
+    static let restoreText = Color(red: 0.973, green: 0.388, blue: 0.400)         // #F86366
+    static let restoreBorder = Color(red: 0.451, green: 0.161, blue: 0.176)       // #73292D
+    static let textPrimary = Color(red: 0.949, green: 0.969, blue: 0.957)         // #F2F7F4
+    static let textMuted = Color(red: 0.545, green: 0.635, blue: 0.588)           // #8BA296
+    static let warnAmber = Color(red: 0.984, green: 0.749, blue: 0.141)           // #FBBF24
+}
+
+struct PatchHackView: View {
+    @Environment(\.appLanguage) private var language
+    @EnvironmentObject private var appState: AppState
+    @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
+
+    @State private var selectedTargetIDs: Set<String> = [AOVPatchTarget.aovVN.id]
+    @State private var inspection = AOVTargetInspection(
+        isInstalled: false,
+        isApplied: false,
+        matchedPaths: []
+    )
+    @State private var isScanning = false
+    @State private var isWorking = false
+    @State private var notice: PatchHackNotice?
+
+    let onOpenFiles: () -> Void
+    let onOpenFullHub: () -> Void
+    let onOpenSettings: () -> Void
+    let onOpenLogs: () -> Void
+
+    private let targets = AOVPatchTarget.allTargets
+
+    private var selectedCount: Int {
+        selectedTargetIDs.count
+    }
+
+    private var areAllSelected: Bool {
+        selectedCount == targets.count && !targets.isEmpty
+    }
+
+    private var deviceIdentifierLabel: String {
+        UIDevice.current.identifierForVendor?.uuidString.lowercased()
+            ?? AOVPatchTarget.aovVN.bundleID
+    }
+
+    private var statusBadgeText: String {
+        if isWorking {
+            return language.text("patch_hack.status_working")
+        }
+        if isScanning {
+            return language.text("patch_hack.status_scanning")
+        }
+        if inspection.isApplied {
+            return language.text("patch_hack.status_patched")
+        }
+        if !appState.isSupported {
+            return language.text("settings.unsupported")
+        }
+        return language.text("patch_hack.status_ready")
+    }
+
+    private var statusBadgeColor: Color {
+        if !appState.isSupported {
+            return PatchHackPalette.restoreText
+        }
+        if isWorking || isScanning {
+            return PatchHackPalette.warnAmber
+        }
+        return PatchHackPalette.neon
+    }
+
+    var body: some View {
+        ZStack {
+            emeraldBackdrop
+
+            VStack(spacing: 0) {
+                topBar
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 14) {
+                        heroCard
+                        targetsCard
+                        actionButtons
+                        infoCard
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .padding(.bottom, 28)
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
+                }
+                .refreshable {
+                    await refreshInspectionAsync()
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+        .tint(PatchHackPalette.neon)
+        .onAppear {
+            refreshInspection()
+        }
+        .alert(item: $notice) { item in
+            Alert(
+                title: Text(item.title),
+                message: Text(item.message),
+                dismissButton: .default(Text(language.text("common.ok")))
+            )
+        }
+    }
+
+    private var emeraldBackdrop: some View {
+        ZStack {
+            PatchHackPalette.background
+                .ignoresSafeArea()
+
+            RadialGradient(
+                colors: [
+                    PatchHackPalette.neon.opacity(0.16),
+                    PatchHackPalette.neon.opacity(0.04),
+                    Color.clear
+                ],
+                center: UnitPoint(x: 0.25, y: 0.14),
+                startRadius: 10,
+                endRadius: 340
+            )
+            .ignoresSafeArea()
+
+            RadialGradient(
+                colors: [
+                    PatchHackPalette.neon.opacity(0.11),
+                    Color.clear
+                ],
+                center: UnitPoint(x: 0.5, y: 0.56),
+                startRadius: 10,
+                endRadius: 280
+            )
+            .ignoresSafeArea()
+        }
+    }
+
+    private var topBar: some View {
+        HStack {
+            Menu {
+                Button {
+                    refreshInspection()
+                } label: {
+                    Label(language.text("patch_hack.rescan"), systemImage: "arrow.clockwise")
+                }
+
+                Divider()
+
+                Button(action: onOpenFiles) {
+                    Label(language.text("tab.files"), systemImage: "folder.fill")
+                }
+
+                Button(action: onOpenFullHub) {
+                    Label(language.text("patch_hack.open_3105_hub"), systemImage: "square.grid.2x2.fill")
+                }
+
+                Divider()
+
+                Button(action: onOpenLogs) {
+                    Label(language.text("logs.title"), systemImage: "apple.terminal")
+                }
+
+                Button(action: onOpenSettings) {
+                    Label(language.text("settings.title"), systemImage: "gearshape.fill")
+                }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(PatchHackPalette.neonDim)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                        )
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(PatchHackPalette.neon)
+                }
+                .frame(width: 40, height: 40)
+            }
+            .accessibilityLabel(language.text("settings.title"))
+
+            Spacer()
+
+            Text(language.text("patch_hack.title"))
+                .font(.headline.weight(.bold))
+                .foregroundStyle(PatchHackPalette.textPrimary)
+
+            Spacer()
+
+            Menu {
+                ForEach(AppLanguage.allCases) { option in
+                    Button {
+                        languageCode = option.rawValue
+                    } label: {
+                        HStack {
+                            Text(option.displayName)
+                            if languageCode == option.rawValue {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "globe")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(language.displayName)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(PatchHackPalette.neon)
+                .padding(.horizontal, 12)
+                .frame(height: 36)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(PatchHackPalette.neonDim.opacity(0.85))
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                        )
+                )
+            }
+            .accessibilityLabel(language.text("settings.language"))
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+    }
+
+    private var heroCard: some View {
+        VStack(spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(PatchHackPalette.neonDim)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1.2)
+                        )
+                    AppLogo(size: 46)
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                }
+                .frame(width: 60, height: 60)
+                .shadow(color: PatchHackPalette.neon.opacity(0.28), radius: 14, y: 4)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text(language.text("patch_hack.title"))
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(PatchHackPalette.textPrimary)
+
+                        Spacer(minLength: 4)
+
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(statusBadgeColor)
+                                .frame(width: 7, height: 7)
+                            Text(statusBadgeText)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(statusBadgeColor)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(statusBadgeColor.opacity(0.14))
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(statusBadgeColor.opacity(0.38), lineWidth: 1)
+                                )
+                        )
+                    }
+
+                    Text(language.text("patch_hack.subtitle"))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(PatchHackPalette.neon)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text(deviceIdentifierLabel)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(PatchHackPalette.textMuted)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+
+            Rectangle()
+                .fill(PatchHackPalette.cardBorder)
+                .frame(height: 1)
+
+            HStack(spacing: 10) {
+                hardwareChip(icon: "iphone", text: "iOS \(AppInfo.osVersion)")
+                hardwareChip(icon: "cpu", text: AppInfo.machineName)
+                Spacer()
+            }
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(PatchHackPalette.card)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(PatchHackPalette.cardBorder, lineWidth: 1)
+                )
+        )
+    }
+
+    private func hardwareChip(icon: String, text: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(PatchHackPalette.neon)
+            Text(text)
+                .font(.caption.monospaced().weight(.medium))
+                .foregroundStyle(PatchHackPalette.textMuted)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(PatchHackPalette.chipBg)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(PatchHackPalette.chipBorder, lineWidth: 1)
+                )
+        )
+    }
+
+    private var targetsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(language.text("patch_hack.targets"))
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(PatchHackPalette.textPrimary)
+                    Text(language.text("patch_hack.selected_summary", Int64(selectedCount), Int64(targets.count)))
+                        .font(.caption)
+                        .foregroundStyle(PatchHackPalette.textMuted)
+                }
+
+                Spacer()
+
+                Button {
+                    if areAllSelected {
+                        selectedTargetIDs.removeAll()
+                    } else {
+                        selectedTargetIDs = Set(targets.map(\.id))
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: areAllSelected ? "xmark.circle" : "checkmark.circle")
+                            .font(.caption.weight(.semibold))
+                        Text(language.text(areAllSelected ? "patch.deselect_all" : "patch.select_all"))
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(PatchHackPalette.neon)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(PatchHackPalette.neonDim)
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+
+            ForEach(targets) { target in
+                targetRow(target)
+            }
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(PatchHackPalette.card)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(PatchHackPalette.cardBorder, lineWidth: 1)
+                )
+        )
+    }
+
+    private func targetRow(_ target: AOVPatchTarget) -> some View {
+        let isSelected = selectedTargetIDs.contains(target.id)
+        return Button {
+            if isSelected {
+                selectedTargetIDs.remove(target.id)
+            } else {
+                selectedTargetIDs.insert(target.id)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Text(target.badge)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(PatchHackPalette.neon)
+                    .frame(width: 40, height: 40)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(PatchHackPalette.neonDim)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                            )
+                    )
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(language.text(target.nameKey))
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(PatchHackPalette.textPrimary)
+                        .lineLimit(1)
+
+                    Text(target.bundleID)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(PatchHackPalette.textMuted)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+
+                    if inspection.isApplied {
+                        Text(language.text("patch_hack.target_applied"))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(PatchHackPalette.neon)
+                    } else if inspection.isInstalled && !inspection.matchedPaths.isEmpty {
+                        Text(language.text("patch_hack.target_detected_files", Int64(inspection.matchedPaths.count)))
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(PatchHackPalette.neon.opacity(0.9))
+                    } else if inspection.isInstalled {
+                        Text(language.text("patch_hack.target_ready_scan"))
+                            .font(.caption2)
+                            .foregroundStyle(PatchHackPalette.textMuted)
+                    } else {
+                        Text(language.text("patch_hack.target_not_detected"))
+                            .font(.caption2)
+                            .foregroundStyle(PatchHackPalette.warnAmber)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(isSelected ? PatchHackPalette.neon : PatchHackPalette.textMuted.opacity(0.6))
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(PatchHackPalette.cardInner)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(
+                                isSelected ? PatchHackPalette.neon.opacity(0.72) : PatchHackPalette.cardBorder,
+                                lineWidth: isSelected ? 1.4 : 1
+                            )
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var actionButtons: some View {
+        VStack(spacing: 12) {
+            Button(action: applySelectedPatch) {
+                HStack(spacing: 8) {
+                    if isWorking {
+                        ProgressView()
+                            .tint(Color.black)
+                    } else {
+                        Image(systemName: "bolt.shield.fill")
+                            .font(.body.weight(.bold))
+                    }
+                    Text(language.text("patch_hack.apply_button", Int64(selectedCount)))
+                        .font(.headline.weight(.bold))
+                }
+                .foregroundStyle(Color(red: 0.015, green: 0.08, blue: 0.04))
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .background(
+                    LinearGradient(
+                        colors: selectedCount > 0
+                            ? [PatchHackPalette.neonBright, PatchHackPalette.neon]
+                            : [PatchHackPalette.chipBg, PatchHackPalette.chipBg],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ),
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                )
+                .shadow(
+                    color: selectedCount > 0 ? PatchHackPalette.neon.opacity(0.32) : .clear,
+                    radius: 16,
+                    y: 6
+                )
+                .opacity(selectedCount > 0 && !isWorking ? 1.0 : 0.55)
+            }
+            .buttonStyle(.plain)
+            .disabled(selectedCount == 0 || isWorking)
+
+            Button(action: restoreOriginalFiles) {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.uturn.backward.circle.fill")
+                        .font(.body.weight(.bold))
+                    Text(language.text("patch_hack.restore_button", Int64(max(selectedCount, 1))))
+                        .font(.headline.weight(.bold))
+                }
+                .foregroundStyle(PatchHackPalette.restoreText)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(PatchHackPalette.restoreBg)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(PatchHackPalette.restoreBorder, lineWidth: 1.1)
+                        )
+                )
+                .opacity(isWorking ? 0.55 : 1.0)
+            }
+            .buttonStyle(.plain)
+            .disabled(isWorking)
+        }
+    }
+
+    private var infoCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(language.text("patch_hack.info_title"))
+                .font(.headline.weight(.bold))
+                .foregroundStyle(PatchHackPalette.textPrimary)
+
+            infoStep(number: "01", text: language.text("patch_hack.info_step_1"))
+            infoStep(number: "02", text: language.text("patch_hack.info_step_2"))
+            infoStep(number: "03", text: language.text("patch_hack.info_step_3"))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(PatchHackPalette.card)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(PatchHackPalette.cardBorder, lineWidth: 1)
+                )
+        )
+    }
+
+    private func infoStep(number: String, text: String) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text(number)
+                .font(.caption2.monospaced().weight(.bold))
+                .foregroundStyle(PatchHackPalette.neon)
+                .frame(width: 28, height: 28)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(PatchHackPalette.neonDim)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                        )
+                )
+
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(PatchHackPalette.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func refreshInspection() {
+        guard !isScanning else { return }
+        isScanning = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = AOVPatchService.inspect()
+            DispatchQueue.main.async {
+                inspection = result
+                isScanning = false
+            }
+        }
+    }
+
+    private func refreshInspectionAsync() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result = AOVPatchService.inspect()
+                DispatchQueue.main.async {
+                    inspection = result
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
+    private func applySelectedPatch() {
+        guard !isWorking, selectedTargetIDs.contains(AOVPatchTarget.aovVN.id) else { return }
+        isWorking = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome: Result<AOVPatchOutcome, Error> = Result {
+                try AOVPatchService.apply()
+            }
+            let updatedInspection = AOVPatchService.inspect()
+            DispatchQueue.main.async {
+                isWorking = false
+                inspection = updatedInspection
+                switch outcome {
+                case .success(let applied):
+                    notice = PatchHackNotice(
+                        title: language.text("patch_hack.apply_success_title"),
+                        message: language.text(
+                            "patch_hack.apply_success_message",
+                            applied.patchedPaths.joined(separator: "\n")
+                        )
+                    )
+                case .failure(let error as AOVPatchError):
+                    notice = PatchHackNotice(
+                        title: language.text("patch_hack.apply_failed_title"),
+                        message: error.localizedDescription(language: language)
+                    )
+                case .failure(let error):
+                    notice = PatchHackNotice(
+                        title: language.text("patch_hack.apply_failed_title"),
+                        message: error.localizedDescription
+                    )
+                }
+            }
+        }
+    }
+
+    private func restoreOriginalFiles() {
+        guard !isWorking else { return }
+        isWorking = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome: Result<Void, Error> = Result {
+                try AOVPatchService.restore()
+            }
+            let updatedInspection = AOVPatchService.inspect()
+            DispatchQueue.main.async {
+                isWorking = false
+                inspection = updatedInspection
+                switch outcome {
+                case .success:
+                    notice = PatchHackNotice(
+                        title: language.text("patch_hack.restore_success_title"),
+                        message: language.text("patch_hack.restore_success_message")
+                    )
+                case .failure(let error as AOVPatchError):
+                    notice = PatchHackNotice(
+                        title: language.text("patch_hack.restore_failed_title"),
+                        message: error.localizedDescription(language: language)
+                    )
+                case .failure(let error):
+                    notice = PatchHackNotice(
+                        title: language.text("patch_hack.restore_failed_title"),
+                        message: error.localizedDescription
+                    )
+                }
+            }
+        }
+    }
+}
+
+private struct PatchHackNotice: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
+}

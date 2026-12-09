@@ -1,7 +1,59 @@
 import SwiftUI
 import UIKit
 
+private enum PatchHackUtilitySheet: String, Identifiable {
+    case files
+    case fullHub
+    case settings
+    case logs
+
+    var id: String { rawValue }
+}
+
 struct ContentView: View {
+    @Environment(\.appLanguage) private var language
+    @EnvironmentObject private var patchDraftCoordinator: PatchDraftCoordinator
+    @EnvironmentObject private var patchStore: PatchProjectStore
+    @EnvironmentObject private var repositoryStore: PackageRepositoryStore
+    @State private var activeUtility: PatchHackUtilitySheet?
+    @State private var filesTabSession = FilesTabSession()
+
+    var body: some View {
+        PatchHackView(
+            onOpenFiles: { activeUtility = .files },
+            onOpenFullHub: { activeUtility = .fullHub },
+            onOpenSettings: { activeUtility = .settings },
+            onOpenLogs: { activeUtility = .logs }
+        )
+        .preferredColorScheme(.dark)
+        .onChange(of: patchDraftCoordinator.request?.id) { requestID in
+            if requestID != nil { activeUtility = .fullHub }
+        }
+        .onChange(of: patchDraftCoordinator.importRequest?.id) { requestID in
+            if requestID != nil { activeUtility = .fullHub }
+        }
+        .sheet(item: $activeUtility) { sheet in
+            switch sheet {
+            case .files:
+                AppDataBrowserView(
+                    tabSession: $filesTabSession,
+                    onOpenSettings: { activeUtility = .settings },
+                    onOpenLogs: { activeUtility = .logs }
+                )
+            case .fullHub:
+                ThreeOneOSFiveHubView()
+            case .settings:
+                SettingsView()
+            case .logs:
+                LogView()
+            }
+        }
+        .patchStorePresentation(patchStore)
+        .repositoryStorePresentation(repositoryStore, patchStore: patchStore)
+    }
+}
+
+struct ThreeOneOSFiveHubView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
