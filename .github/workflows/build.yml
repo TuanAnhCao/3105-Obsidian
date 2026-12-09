@@ -26,9 +26,10 @@ jobs:
         run: |
           xcodebuild \
             -project ThreeOneOSFive.xcodeproj \
-            -target "3105" \
+            -scheme "3105" \
             -configuration Release \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO \
