@@ -732,23 +732,10 @@ struct RepositoryPackageDetailView: View {
     }
 
     private var elapsedDownloadLabel: some View {
-        let startedAt = repositoryStore.downloadStartedAt(for: record) ?? Date()
-        return TimelineView(.periodic(from: .now, by: 1)) { context in
-            HStack(spacing: 8) {
-                ProgressView()
-                    .tint(.white)
-                    .controlSize(.small)
-                Text(language.text(
-                    "repository.downloading_elapsed",
-                    RepositoryDownloadDurationFormatter.string(
-                        elapsedSeconds: context.date.timeIntervalSince(startedAt)
-                    )
-                ))
-                .font(.subheadline.weight(.bold))
-                .monospacedDigit()
-                .lineLimit(1)
-            }
-        }
+        ElapsedDownloadLabelView(
+            startedAt: repositoryStore.downloadStartedAt(for: record) ?? Date(),
+            language: language
+        )
     }
 
     private var installButtonTitleKey: String {
@@ -769,6 +756,31 @@ struct RepositoryPackageDetailView: View {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(AppTheme.textPrimary)
                 .textCase(nil)
+        }
+    }
+}
+
+private struct ElapsedDownloadLabelView: View {
+    let startedAt: Date
+    let language: AppLanguage
+    @State private var now = Date()
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        let formattedDuration = RepositoryDownloadDurationFormatter.string(
+            elapsedSeconds: now.timeIntervalSince(startedAt)
+        )
+        return HStack(spacing: 8) {
+            ProgressView()
+                .tint(.white)
+                .controlSize(.small)
+            Text(language.text("repository.downloading_elapsed", formattedDuration))
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+        .onReceive(timer) { tick in
+            now = tick
         }
     }
 }
@@ -1083,13 +1095,13 @@ private struct RepositoryStorePresentationModifier: ViewModifier {
         content.alert(item: activeAlert) { activeAlert in
             switch activeAlert {
             case .patch(let alert):
-                Alert(
+                return Alert(
                     title: Text(language.text(alert.titleKey)),
                     message: Text(alert.message(language: language)),
                     dismissButton: .default(Text(language.text("common.ok")))
                 )
             case .repository(let alert):
-                Alert(
+                return Alert(
                     title: Text(language.text(alert.titleKey)),
                     message: Text(language.text(alert.messageKey)),
                     dismissButton: .default(Text(language.text("common.ok")))

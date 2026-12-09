@@ -461,72 +461,76 @@ struct FileBrowserView: View {
 
     @ViewBuilder
     private func fileActions(for entry: FileEntry) -> some View {
-        if entry.isDirectory, filesTabSession != nil {
+        Group {
+            if entry.isDirectory, filesTabSession != nil {
+                Button {
+                    openDirectoryInNewTab(entry)
+                } label: {
+                    Label(language.text("browser.open_new_tab"), systemImage: "square.on.square")
+                }
+                Divider()
+            }
             Button {
-                openDirectoryInNewTab(entry)
+                selectedEntryIDs = [entry.id]
+                isSelecting = true
             } label: {
-                Label(language.text("browser.open_new_tab"), systemImage: "square.on.square")
+                Label(language.text("browser.select"), systemImage: "checkmark.circle")
+            }
+            Button {
+                prepareTransfer([entry], mode: .copy)
+            } label: {
+                Label(language.text("browser.copy"), systemImage: "doc.on.doc")
+            }
+            Button {
+                prepareTransfer([entry], mode: .move)
+            } label: {
+                Label(language.text("browser.move"), systemImage: "folder")
+            }
+            ShareLink(item: URL(fileURLWithPath: entry.path)) {
+                Label(language.text("browser.share"), systemImage: "square.and.arrow.up")
             }
             Divider()
         }
-        Button {
-            selectedEntryIDs = [entry.id]
-            isSelecting = true
-        } label: {
-            Label(language.text("browser.select"), systemImage: "checkmark.circle")
-        }
-        Button {
-            prepareTransfer([entry], mode: .copy)
-        } label: {
-            Label(language.text("browser.copy"), systemImage: "doc.on.doc")
-        }
-        Button {
-            prepareTransfer([entry], mode: .move)
-        } label: {
-            Label(language.text("browser.move"), systemImage: "folder")
-        }
-        ShareLink(item: URL(fileURLWithPath: entry.path)) {
-            Label(language.text("browser.share"), systemImage: "square.and.arrow.up")
-        }
-        Divider()
-        if bundleID != nil {
-            Button {
-                requestPatchCreation(for: entry)
-            } label: {
-                Label(
-                    language.text("browser.create_patch"),
-                    systemImage: entry.isDirectory ? "folder.badge.plus" : "shippingbox"
-                )
+        Group {
+            if bundleID != nil {
+                Button {
+                    requestPatchCreation(for: entry)
+                } label: {
+                    Label(
+                        language.text("browser.create_patch"),
+                        systemImage: entry.isDirectory ? "folder.badge.plus" : "shippingbox"
+                    )
+                }
             }
-        }
-        if !entry.isDirectory, entry.name.lowercased().hasSuffix(".zip") {
-            Button {
-                extractArchive(entry)
-            } label: {
-                Label(language.text("browser.extract_zip"), systemImage: "archivebox")
+            if !entry.isDirectory, entry.name.lowercased().hasSuffix(".zip") {
+                Button {
+                    extractArchive(entry)
+                } label: {
+                    Label(language.text("browser.extract_zip"), systemImage: "archivebox")
+                }
             }
-        }
-        Divider()
-        if !entry.isDirectory {
-            Button {
-                requestReplacement(for: entry)
-            } label: {
-                Label(
-                    language.text("browser.replace"),
-                    systemImage: "arrow.triangle.2.circlepath"
-                )
+            Divider()
+            if !entry.isDirectory {
+                Button {
+                    requestReplacement(for: entry)
+                } label: {
+                    Label(
+                        language.text("browser.replace"),
+                        systemImage: "arrow.triangle.2.circlepath"
+                    )
+                }
             }
-        }
-        Button {
-            presentNamePrompt(.rename(entry))
-        } label: {
-            Label(language.text("browser.rename"), systemImage: "pencil")
-        }
-        Divider()
-        Button(role: .destructive) {
-            deleteTargets = [entry]
-        } label: {
-            Label(language.text("browser.delete"), systemImage: "trash")
+            Button {
+                presentNamePrompt(.rename(entry))
+            } label: {
+                Label(language.text("browser.rename"), systemImage: "pencil")
+            }
+            Divider()
+            Button(role: .destructive) {
+                deleteTargets = [entry]
+            } label: {
+                Label(language.text("browser.delete"), systemImage: "trash")
+            }
         }
     }
 
