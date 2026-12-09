@@ -1,0 +1,68 @@
+name: Build 3105 IPA
+
+on:
+  push:
+    branches: [ main, master ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode environment
+        run: |
+          xcodebuild -version
+          xcodebuild -project ThreeOneOSFive.xcodeproj -list
+
+      - name: Build 3105 (Release / iphoneos, unsigned)
+        run: |
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -target "3105" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/3105.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Build output not found at $APP_PATH"
+            find build -maxdepth 5
+            exit 1
+          fi
+          rm -rf Payload dist
+          mkdir -p Payload dist
+          cp -R "$APP_PATH" Payload/
+          zip -qry dist/3105-Obsidian.ipa Payload
+          rm -rf Payload
+          ls -lh dist/3105-Obsidian.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3105-Obsidian-IPA
+          path: dist/*.ipa
+          if-no-files-found: error
+
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.ipa
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

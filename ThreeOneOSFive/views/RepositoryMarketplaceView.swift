@@ -43,6 +43,7 @@ struct LegacyRepositoryExploreView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .obsidianGroupedList()
             .navigationTitle(language.text("repository.explore"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -81,6 +82,7 @@ struct LegacyRepositoryExploreView: View {
                     subtitleKey: "repository.cleaner_subtitle",
                     systemImage: "sparkles"
                 )
+                .listRowBackground(AppTheme.cardBackground)
             }
             if wallpapersSupported {
                 builtInToolButton(
@@ -89,16 +91,20 @@ struct LegacyRepositoryExploreView: View {
                     subtitleKey: "repository.wallpaper_subtitle",
                     systemImage: wallpaperSymbol
                 )
+                .listRowBackground(AppTheme.cardBackground)
             }
             if !cleanerEnabled && !wallpapersSupported {
                 Text(language.text("repository.tools_disabled"))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.textMuted)
+                    .listRowBackground(AppTheme.cardBackground)
             }
         } header: {
             Text(language.text("repository.built_in_tools"))
+                .foregroundStyle(AppTheme.textMuted)
         } footer: {
             Text(language.text("repository.tools_footer"))
+                .foregroundStyle(AppTheme.textMuted)
         }
     }
 
@@ -116,15 +122,15 @@ struct LegacyRepositoryExploreView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(language.text(titleKey))
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(AppTheme.textPrimary)
                     Text(language.text(subtitleKey))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(AppTheme.accent.opacity(0.8))
             }
             .contentShape(Rectangle())
         }
@@ -143,18 +149,20 @@ struct LegacyRepositoryExploreView: View {
                         ? "repository.no_sources_title"
                         : "repository.no_packages_title"
                 ))
-                .font(.headline)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
                 Text(language.text(
                     repositoryStore.sources.isEmpty
                         ? "repository.no_sources_message"
                         : "repository.no_packages_message"
                 ))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 32)
+            .listRowBackground(AppTheme.cardBackground)
         }
     }
 
@@ -162,12 +170,16 @@ struct LegacyRepositoryExploreView: View {
         titleKey: String,
         packages: [RepositoryPackageRecord]
     ) -> some View {
-        Section(language.text(titleKey)) {
+        Section {
             ForEach(packages) { record in
                 NavigationLink(value: record) {
                     RepositoryPackageRow(record: record)
                 }
+                .listRowBackground(AppTheme.cardBackground)
             }
+        } header: {
+            Text(language.text(titleKey))
+                .foregroundStyle(AppTheme.textMuted)
         }
     }
 
@@ -197,24 +209,26 @@ struct LegacyRepositorySourcesView: View {
                                 .font(.system(size: AppTheme.emptyIconSize, weight: .light))
                                 .foregroundStyle(AppTheme.accent)
                             Text(language.text("repository.no_sources_title"))
-                                .font(.headline)
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(AppTheme.textPrimary)
                             Text(language.text("repository.no_sources_message"))
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(AppTheme.textMuted)
                                 .multilineTextAlignment(.center)
                             Button(language.text("repository.add_source")) {
                                 showAddSource = true
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
+                            .buttonStyle(ObsidianPrimaryButtonStyle())
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 48)
+                        .listRowBackground(AppTheme.cardBackground)
                     }
                 } else {
                     Section {
                         ForEach(store.sources) { source in
                             sourceRow(source)
+                                .listRowBackground(AppTheme.cardBackground)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button(role: .destructive) {
                                         store.removeSource(source)
@@ -228,10 +242,12 @@ struct LegacyRepositorySourcesView: View {
                         }
                     } footer: {
                         Text(language.text("repository.sources_footer"))
+                            .foregroundStyle(AppTheme.textMuted)
                     }
                 }
             }
             .listStyle(.insetGrouped)
+            .obsidianGroupedList()
             .navigationTitle(language.text("repository.sources"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -239,7 +255,8 @@ struct LegacyRepositorySourcesView: View {
                     Button {
                         showAddSource = true
                     } label: {
-                        Image(systemName: "plus")
+                        Image(systemName: "plus.circle.fill")
+                            .foregroundStyle(AppTheme.accent)
                     }
                     .accessibilityLabel(language.text("repository.add_source"))
                 }
@@ -264,25 +281,25 @@ struct LegacyRepositorySourcesView: View {
     @ViewBuilder
     private func sourceRow(_ source: RepositorySource) -> some View {
         sourceIdentity(source)
-        .padding(.vertical, 4)
-        .contextMenu {
-            Button {
-                store.refresh(source)
-            } label: {
-                Label(
-                    language.text("repository.refresh_source"),
-                    systemImage: "arrow.clockwise"
-                )
+            .padding(.vertical, 4)
+            .contextMenu {
+                Button {
+                    store.refresh(source)
+                } label: {
+                    Label(
+                        language.text("repository.refresh_source"),
+                        systemImage: "arrow.clockwise"
+                    )
+                }
+                Button(role: .destructive) {
+                    store.removeSource(source)
+                } label: {
+                    Label(
+                        language.text("repository.remove_source"),
+                        systemImage: "trash"
+                    )
+                }
             }
-            Button(role: .destructive) {
-                store.removeSource(source)
-            } label: {
-                Label(
-                    language.text("repository.remove_source"),
-                    systemImage: "trash"
-                )
-            }
-        }
     }
 
     private func sourceIdentity(_ source: RepositorySource) -> some View {
@@ -298,10 +315,11 @@ struct LegacyRepositorySourcesView: View {
                         ?? language.text("repository.unknown_source")
                 )
                 .font(.body.weight(.semibold))
+                .foregroundStyle(AppTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 Text(source.manifestURL.absoluteString)
                     .font(.caption2.monospaced())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.textMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 sourceStatus(source)
@@ -314,19 +332,19 @@ struct LegacyRepositorySourcesView: View {
         switch store.state(for: source.id) {
         case .idle:
             Text(language.text("repository.not_refreshed"))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
         case .loading:
             Label(language.text("repository.refreshing"), systemImage: "arrow.triangle.2.circlepath")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.accentBright)
         case .loaded:
             Text(language.text(
                 "repository.package_count",
                 Int64(store.repository(for: source.id)?.packages.count ?? 0)
             ))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(AppTheme.okGreen)
         case .failed(let error):
             Label(language.text(error.localizationKey), systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.red)
+                .foregroundStyle(AppTheme.errRed)
                 .lineLimit(2)
         }
     }
@@ -365,7 +383,7 @@ struct RepositoryPackageDetailView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 24) {
+                LazyVStack(alignment: .leading, spacing: 22) {
                     headerSection
                     if let bannerURL = record.package.bannerURL {
                         bannerSection(url: bannerURL)
@@ -375,7 +393,7 @@ struct RepositoryPackageDetailView: View {
                         detailBlock(titleKey: "repository.changelog") {
                             Text(changelog)
                                 .font(.subheadline)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(AppTheme.textPrimary)
                                 .textSelection(.enabled)
                         }
                     }
@@ -389,7 +407,7 @@ struct RepositoryPackageDetailView: View {
                 .padding(.bottom, 32)
             }
             .scrollIndicators(.hidden)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(ObsidianBackdrop())
             .onAppear {
                 scrollToInformationIfNeeded(using: proxy)
             }
@@ -428,29 +446,11 @@ struct RepositoryPackageDetailView: View {
 
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) {
-                    metadataBadge(
-                        record.package.version,
-                        systemImage: "tag.fill"
-                    )
-                    if record.package.isPrivate {
-                        metadataBadge(
-                            language.text("patch.private"),
-                            systemImage: "eye.slash.fill"
-                        )
-                    }
+                    metadataBadges
                 }
             } else {
                 HStack(spacing: 8) {
-                    metadataBadge(
-                        record.package.version,
-                        systemImage: "tag.fill"
-                    )
-                    if record.package.isPrivate {
-                        metadataBadge(
-                            language.text("patch.private"),
-                            systemImage: "eye.slash.fill"
-                        )
-                    }
+                    metadataBadges
                     Spacer(minLength: 0)
                 }
             }
@@ -458,15 +458,28 @@ struct RepositoryPackageDetailView: View {
             installButton
         }
         .padding(18)
-        .background(
-            Color(uiColor: .systemBackground),
-            in: RoundedRectangle(
-                cornerRadius: AppTheme.contentCardCornerRadius,
-                style: .continuous
-            )
+        .obsidianCard(topAccent: true)
+    }
+
+    @ViewBuilder
+    private var metadataBadges: some View {
+        ObsidianBadge(
+            text: record.package.version,
+            systemImage: "tag.fill",
+            foreground: AppTheme.textPrimary,
+            background: AppTheme.cardElevated
         )
-        .overlay {
-            AppCardBorder()
+        ObsidianBadge(
+            text: compatibility == .compatible ? "iOS OK" : "iOS \(AppInfo.osVersion)",
+            systemImage: compatibility == .compatible ? "checkmark.shield.fill" : "exclamationmark.triangle.fill",
+            foreground: compatibility == .compatible ? AppTheme.okGreen : AppTheme.errRed,
+            background: compatibility == .compatible ? AppTheme.okBackground : AppTheme.errBackground
+        )
+        if record.package.isPrivate {
+            ObsidianBadge(
+                text: language.text("patch.private"),
+                systemImage: "eye.slash.fill"
+            )
         }
     }
 
@@ -474,18 +487,19 @@ struct RepositoryPackageDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(record.package.name)
                 .font(.title2.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Text(record.package.summary)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
             Text(language.text(
                 "repository.home_package_meta",
                 record.package.author,
                 record.sourceName
             ))
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(AppTheme.accentBright)
             .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -496,12 +510,12 @@ struct RepositoryPackageDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(record.package.details ?? record.package.summary)
                     .font(.body)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
 
                 if !record.package.screenshotURLs.isEmpty {
-                    Divider()
+                    Divider().overlay(AppTheme.cardBorder)
                     previewGallery
                 }
             }
@@ -583,7 +597,7 @@ struct RepositoryPackageDetailView: View {
                 .padding(.bottom, 4)
         } label: {
             Text(language.text("repository.supported_ios"))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
         }
         .font(.subheadline)
         .padding(.vertical, 11)
@@ -595,13 +609,14 @@ struct RepositoryPackageDetailView: View {
             ForEach(record.package.supportedOS, id: \.self) { range in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(supportedOSTitle(for: range))
+                        .foregroundStyle(AppTheme.textPrimary)
                     if let builds = range.builds, !builds.isEmpty {
                         Text(language.text(
                             "repository.supported_builds",
                             builds.joined(separator: ", ")
                         ))
                         .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                     }
                 }
             }
@@ -623,7 +638,7 @@ struct RepositoryPackageDetailView: View {
         RepositoryRemoteImage(url: url, cornerRadius: 0)
             .frame(maxWidth: .infinity)
             .aspectRatio(16 / 7, contentMode: .fit)
-            .background(Color(uiColor: .secondarySystemBackground))
+            .background(AppTheme.cardElevated)
             .clipShape(
                 RoundedRectangle(
                     cornerRadius: AppTheme.contentCardCornerRadius,
@@ -645,16 +660,7 @@ struct RepositoryPackageDetailView: View {
             content()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(AppTheme.contentCardPadding)
-                .background(
-                    Color(uiColor: .systemBackground),
-                    in: RoundedRectangle(
-                        cornerRadius: AppTheme.contentCardCornerRadius,
-                        style: .continuous
-                    )
-                )
-                .overlay {
-                    AppCardBorder()
-                }
+                .obsidianCard()
         }
     }
 
@@ -666,19 +672,19 @@ struct RepositoryPackageDetailView: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(label)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                     value()
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(AppTheme.textPrimary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(label)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                     Spacer(minLength: 16)
                     value()
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(AppTheme.textPrimary)
                         .multilineTextAlignment(.trailing)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -695,7 +701,7 @@ struct RepositoryPackageDetailView: View {
     }
 
     private func detailDivider() -> some View {
-        Divider()
+        Divider().overlay(AppTheme.cardBorder)
     }
 
     private var installButton: some View {
@@ -707,18 +713,16 @@ struct RepositoryPackageDetailView: View {
                     elapsedDownloadLabel
                 } else if patchStore.isBusy {
                     ProgressView()
+                        .tint(.white)
                         .controlSize(.small)
                 } else {
-                    Text(language.text(
-                        installButtonTitleKey
-                    ))
-                    .font(.subheadline.weight(.semibold))
+                    Text(language.text(installButtonTitleKey))
+                        .font(.subheadline.weight(.bold))
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 32)
+            .frame(maxWidth: .infinity, minHeight: 22)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.regular)
+        .buttonStyle(ObsidianPrimaryButtonStyle())
         .disabled(
             compatibility != .compatible
                 || repositoryStore.isDownloading(record)
@@ -732,6 +736,7 @@ struct RepositoryPackageDetailView: View {
         return TimelineView(.periodic(from: .now, by: 1)) { context in
             HStack(spacing: 8) {
                 ProgressView()
+                    .tint(.white)
                     .controlSize(.small)
                 Text(language.text(
                     "repository.downloading_elapsed",
@@ -739,7 +744,7 @@ struct RepositoryPackageDetailView: View {
                         elapsedSeconds: context.date.timeIntervalSince(startedAt)
                     )
                 ))
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.weight(.bold))
                 .monospacedDigit()
                 .lineLimit(1)
             }
@@ -756,23 +761,15 @@ struct RepositoryPackageDetailView: View {
     }
 
     private func detailSectionHeader(_ key: String) -> some View {
-        Text(language.text(key))
-            .font(.title3.weight(.bold))
-            .foregroundStyle(.primary)
-            .textCase(nil)
-    }
-
-    private func metadataBadge(
-        _ text: String,
-        systemImage: String
-    ) -> some View {
-        Label(text, systemImage: systemImage)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color(uiColor: .secondarySystemFill), in: Capsule())
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(AppTheme.accent)
+                .frame(width: 4, height: 18)
+            Text(language.text(key))
+                .font(.title3.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
+                .textCase(nil)
+        }
     }
 }
 
@@ -782,23 +779,23 @@ struct RepositoryPackageRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RepositoryPackageIcon(package: record.package, size: 40)
+            RepositoryPackageIcon(package: record.package, size: 42)
             VStack(alignment: .leading, spacing: 3) {
                 Text(record.package.name)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(2)
                 Text(record.package.summary)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.textMuted)
                     .lineLimit(2)
                 Text(language.text(
                     "repository.by_version",
                     record.package.author,
                     record.package.version
                 ))
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(AppTheme.accentBright.opacity(0.9))
             }
         }
         .padding(.vertical, 4)
@@ -821,8 +818,12 @@ struct RepositoryPackageIcon: View {
             }
         }
         .frame(width: size, height: size)
-        .background(Color(uiColor: .secondarySystemFill))
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+        .background(AppTheme.cardElevated)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                .strokeBorder(AppTheme.cardBorder, lineWidth: 0.8)
+        )
         .accessibilityHidden(true)
         .task(id: package.iconURL) {
             guard let iconURL = package.iconURL else { return }
@@ -863,14 +864,14 @@ struct RepositoryRemoteImage: View {
 
     private func remoteImagePlaceholder(progressVisible: Bool) -> some View {
         Rectangle()
-            .fill(Color(uiColor: .secondarySystemFill))
+            .fill(AppTheme.cardElevated)
             .overlay {
                 if progressVisible {
-                    ProgressView()
+                    ProgressView().tint(AppTheme.accent)
                 } else {
                     Image(systemName: "photo")
                         .font(.title3)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(AppTheme.textMuted)
                 }
             }
     }
@@ -896,11 +897,7 @@ private struct RepositoryScreenshotPreview: View {
 
     var body: some View {
         ZStack {
-            if imageLoader.image == nil {
-                Color(uiColor: .secondarySystemFill)
-            } else {
-                Color(uiColor: .systemBackground)
-            }
+            AppTheme.cardElevated
 
             if let image = imageLoader.image {
                 Image(uiImage: image)
@@ -909,16 +906,16 @@ private struct RepositoryScreenshotPreview: View {
             } else if imageLoader.didFail {
                 Image(systemName: "photo")
                     .font(.title2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(AppTheme.textMuted)
             } else {
-                ProgressView()
+                ProgressView().tint(AppTheme.accent)
             }
         }
         .frame(width: previewSize.width, height: previewSize.height)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color.primary.opacity(0.08), lineWidth: 0.5)
+                .stroke(AppTheme.cardBorder, lineWidth: 1.0)
         }
         .animation(.easeInOut(duration: 0.2), value: previewSize)
         .task(id: url) {
@@ -944,9 +941,13 @@ struct RepositorySourceIcon: View {
                 placeholder
             }
         }
-        .frame(width: 38, height: 38)
-        .background(AppTheme.accent.opacity(0.12))
-        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .frame(width: 40, height: 40)
+        .background(AppTheme.accentDim)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(AppTheme.accent.opacity(0.30), lineWidth: 0.8)
+        )
         .accessibilityHidden(true)
         .task(id: repository?.iconURL) {
             guard let iconURL = repository?.iconURL else { return }
@@ -956,8 +957,8 @@ struct RepositorySourceIcon: View {
 
     private var placeholder: some View {
         Text(String(fallbackText.prefix(1)).uppercased())
-            .font(.headline)
-            .foregroundStyle(AppTheme.accent)
+            .font(.headline.weight(.bold))
+            .foregroundStyle(AppTheme.accentBright)
     }
 }
 
@@ -975,33 +976,42 @@ struct AddRepositorySourceView: View {
                         "https://example.com/repo.json",
                         text: $sourceURL
                     )
+                    .foregroundStyle(AppTheme.textPrimary)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
                     .textContentType(.URL)
                     .submitLabel(.done)
                     .onSubmit(add)
+                    .listRowBackground(AppTheme.cardBackground)
                 } header: {
                     Text(language.text("repository.source_url"))
+                        .foregroundStyle(AppTheme.textMuted)
                 } footer: {
                     Text(language.text("repository.source_url_footer"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
             }
+            .obsidianGroupedList()
             .navigationTitle(language.text("repository.add_source"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("common.cancel")) { dismiss() }
+                        .foregroundStyle(AppTheme.textMuted)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(language.text("repository.add"), action: add)
-                        .fontWeight(.semibold)
+                        .fontWeight(.bold)
+                        .foregroundStyle(AppTheme.accent)
                         .disabled(sourceURL.trimmingCharacters(
                             in: .whitespacesAndNewlines
                         ).isEmpty)
                 }
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
     }
 
     private func add() {
@@ -1035,7 +1045,8 @@ struct AppUtilityToolbar: ToolbarContent {
                     )
                 }
             } label: {
-                Image(systemName: "gearshape")
+                Image(systemName: "gearshape.fill")
+                    .foregroundStyle(AppTheme.accent)
             }
             .accessibilityLabel(language.text("accessibility.open_settings"))
         }

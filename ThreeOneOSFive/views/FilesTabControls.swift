@@ -45,8 +45,12 @@ struct FilesTabStrip: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
         }
-        .background(.bar)
-        .overlay(alignment: .bottom) { Divider() }
+        .background(AppTheme.cardBackground.opacity(0.95))
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(AppTheme.cardBorder)
+                .frame(height: 1)
+        }
         .alert(
             language.text("browser.rename_tab"),
             isPresented: renamePresentation
@@ -93,10 +97,14 @@ struct FilesTabStrip: View {
             .buttonStyle(.plain)
             .accessibilityLabel(language.text("browser.close_tab"))
         }
-        .foregroundStyle(isSelected ? AppTheme.accent : Color.secondary)
+        .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.textMuted)
         .background(
-            isSelected ? AppTheme.accent.opacity(0.12) : Color.secondary.opacity(0.08),
-            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isSelected ? AppTheme.accentDim.opacity(0.7) : AppTheme.cardElevated)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(isSelected ? AppTheme.accent.opacity(0.42) : AppTheme.cardBorder, lineWidth: 1)
+                )
         )
         .contextMenu {
             Button {

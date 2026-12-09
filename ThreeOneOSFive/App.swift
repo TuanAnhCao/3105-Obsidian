@@ -17,6 +17,7 @@ struct ThreeOneOSFiveApp: App {
 
     init() {
         setupLogCapture()
+        AppTheme.configureGlobalAppearance()
         log("app: 3105 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
@@ -65,6 +66,8 @@ struct ThreeOneOSFiveApp: App {
                 }
             }
             .displayIdentityAttribution(isPresented: $showAttribution, enabled: !showOnboarding)
+            .preferredColorScheme(.dark)
+            .tint(AppTheme.accent)
             .sheet(isPresented: $showAttribution) {
                 DisplayAttributionSheet()
             }

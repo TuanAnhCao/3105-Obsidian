@@ -18,21 +18,31 @@ struct FolderPatchSelectionView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            ZStack {
+                ObsidianBackdrop()
                 if isLoading {
                     ProgressView(language.text("patch.folder_scanning"))
+                        .tint(AppTheme.accent)
+                        .foregroundStyle(AppTheme.textMuted)
                 } else if candidates.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "folder")
-                            .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                            .foregroundStyle(.secondary)
+                    VStack(spacing: 12) {
+                        AppRowIcon(
+                            systemName: "folder",
+                            tint: AppTheme.textMuted,
+                            symbolSize: 24,
+                            frameSize: 56
+                        )
                         Text(language.text("patch.folder_empty"))
                             .font(.headline)
+                            .foregroundStyle(AppTheme.textPrimary)
                         Text(language.text("patch.folder_empty_message"))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(AppTheme.textMuted)
                             .multilineTextAlignment(.center)
                     }
+                    .padding(24)
+                    .frame(maxWidth: 340)
+                    .obsidianCard(cornerRadius: 18, elevated: false)
                     .padding()
                 } else {
                     fileList
@@ -43,6 +53,7 @@ struct FolderPatchSelectionView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("common.cancel")) { dismiss() }
+                        .foregroundStyle(AppTheme.textMuted)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(language.text("patch.add_selected")) {
@@ -50,14 +61,19 @@ struct FolderPatchSelectionView: View {
                         dismiss()
                         onCreate(selection)
                     }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppTheme.accent)
                     .disabled(selectedIDs.isEmpty)
                 }
                 ToolbarItemGroup(placement: .bottomBar) {
                     Button(selectionActionTitle, action: toggleAll)
+                        .foregroundStyle(AppTheme.accent)
                 }
             }
             .task { loadCandidates() }
         }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
     }
 
     private var fileList: some View {
@@ -69,57 +85,64 @@ struct FolderPatchSelectionView: View {
                         systemImage: "exclamationmark.triangle.fill"
                     )
                     .font(.subheadline)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(AppTheme.errRed)
                 }
+                .listRowBackground(AppTheme.errBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
             }
 
             Section {
                 ForEach(candidates) { candidate in
+                    let isSelected = selectedIDs.contains(candidate.id)
                     Button {
                         toggle(candidate)
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "doc.fill")
-                                .foregroundStyle(AppTheme.accent)
-                                .frame(width: 24)
+                            AppRowIcon(
+                                systemName: "doc.fill",
+                                tint: AppTheme.accent,
+                                symbolSize: 15,
+                                frameSize: 34
+                            )
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(candidate.url.lastPathComponent)
                                     .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(AppTheme.textPrimary)
                                     .lineLimit(1)
                                 Text(candidate.relativePath)
                                     .font(.caption2.monospaced())
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(AppTheme.textMuted)
                                     .lineLimit(2)
                             }
                             Spacer(minLength: 8)
                             VStack(alignment: .trailing, spacing: 5) {
-                                Image(systemName: selectedIDs.contains(candidate.id)
-                                      ? "checkmark.circle.fill"
-                                      : "circle")
-                                    .foregroundStyle(selectedIDs.contains(candidate.id)
-                                                     ? AppTheme.accent
-                                                     : Color.secondary)
+                                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.textMuted.opacity(0.6))
                                 Text(ByteCountFormatter.string(
                                     fromByteCount: candidate.byteCount,
                                     countStyle: .file
                                 ))
                                 .font(.caption2)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(AppTheme.textMuted)
                             }
                         }
                         .contentShape(Rectangle())
+                        .padding(.vertical, 2)
                     }
                     .buttonStyle(.plain)
                 }
             } header: {
                 Text(language.text("patch.selected_count", Int64(selectedIDs.count)))
+                    .foregroundStyle(AppTheme.textMuted)
                     .textCase(nil)
             } footer: {
                 Text(language.text("patch.folder_selection_footer"))
+                    .foregroundStyle(AppTheme.textMuted)
             }
+            .listRowBackground(AppTheme.cardBackground)
+            .listRowSeparatorTint(AppTheme.cardBorder)
         }
-        .listStyle(.plain)
+        .obsidianGroupedList()
     }
 
     private var selectionActionTitle: String {

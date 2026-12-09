@@ -19,22 +19,32 @@ struct LogView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            ZStack {
+                AppTheme.consoleBackground
+                    .ignoresSafeArea()
+
                 if appLog.entries.isEmpty {
                     VStack(spacing: 14) {
-                        Image(systemName: "apple.terminal")
-                            .font(.system(size: AppTheme.emptyIconSize, weight: .medium))
-                            .foregroundStyle(.secondary)
+                        AppRowIcon(
+                            systemName: "apple.terminal",
+                            tint: AppTheme.accent,
+                            symbolSize: 24,
+                            frameSize: 58
+                        )
                         Text(language.text("logs.empty_title"))
                             .font(.title3.bold())
+                            .foregroundStyle(AppTheme.textPrimary)
                         Text(language.text("logs.empty_message"))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(AppTheme.textMuted)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .padding(28)
+                    .frame(maxWidth: 400)
+                    .obsidianCard(cornerRadius: 20, elevated: false, topAccent: AppTheme.accent)
+                    .padding(24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(32)
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -43,13 +53,15 @@ struct LogView: View {
                                     VStack(spacing: 0) {
                                         Text(entry)
                                             .font(.system(.caption, design: .monospaced))
-                                            .foregroundStyle(.primary)
+                                            .foregroundStyle(logEntryColor(entry))
                                             .textSelection(.enabled)
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             .padding(.vertical, 11)
 
                                         if index < appLog.entries.count - 1 {
-                                            Divider()
+                                            Rectangle()
+                                                .fill(AppTheme.cardBorder.opacity(0.65))
+                                                .frame(height: 1)
                                         }
                                     }
                                     .id(index)
@@ -57,7 +69,6 @@ struct LogView: View {
                                 }
                             }
                             .padding(AppTheme.pageInset)
-                            .background(AppTheme.consoleBackground)
                         }
                         .onChange(of: appLog.entries.count) { count in
                             guard count > 0 else { return }
@@ -72,7 +83,6 @@ struct LogView: View {
                     }
                 }
             }
-            .background(AppTheme.consoleBackground.ignoresSafeArea())
             .navigationTitle(language.text("logs.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -102,5 +112,21 @@ struct LogView: View {
                 }
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
+    }
+
+    private func logEntryColor(_ entry: String) -> Color {
+        let lower = entry.lowercased()
+        if lower.contains("error") || lower.contains("fail") || lower.contains("invalid") {
+            return AppTheme.errRed
+        }
+        if lower.contains("warn") {
+            return AppTheme.warnAmber
+        }
+        if lower.contains("success") || lower.contains("done") || lower.contains("ok") || lower.contains("completed") {
+            return AppTheme.okGreen
+        }
+        return AppTheme.textPrimary
     }
 }

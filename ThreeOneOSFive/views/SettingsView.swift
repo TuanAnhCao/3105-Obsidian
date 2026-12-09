@@ -14,19 +14,26 @@ struct SettingsView: View {
             Form {
                 Section {
                     HStack(spacing: 14) {
-                        AppLogo()
+                        AppLogo(size: 54)
 
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("3105").font(.headline)
-                            Text(language.text("common.version", appVersion))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("3105")
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            ObsidianBadge(
+                                text: language.text("common.version", appVersion),
+                                foreground: AppTheme.accent,
+                                background: AppTheme.accentDim
+                            )
                         }
+                        Spacer()
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 6)
                 }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
 
-                Section(language.text("settings.language")) {
+                Section {
                     Picker(language.text("settings.language"), selection: $languageCode) {
                         ForEach(AppLanguage.allCases) { option in
                             Text(option.displayName).tag(option.rawValue)
@@ -34,23 +41,42 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    .padding(.vertical, 2)
+                } header: {
+                    Text(language.text("settings.language"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
 
                 Section {
                     Toggle(isOn: $cleanerEnabled) {
-                        Label(language.text("tab.cleaner"), systemImage: "sparkles")
+                        Label {
+                            Text(language.text("tab.cleaner"))
+                                .foregroundStyle(AppTheme.textPrimary)
+                        } icon: {
+                            Image(systemName: "sparkles")
+                                .foregroundStyle(AppTheme.accent)
+                        }
                     }
                     Toggle(isOn: $developerModeEnabled) {
-                        Label(
-                            language.text("settings.developer_mode"),
-                            systemImage: "hammer.fill"
-                        )
+                        Label {
+                            Text(language.text("settings.developer_mode"))
+                                .foregroundStyle(AppTheme.textPrimary)
+                        } icon: {
+                            Image(systemName: "hammer.fill")
+                                .foregroundStyle(AppTheme.accent)
+                        }
                     }
                 } header: {
                     Text(language.text("dashboard.features"))
+                        .foregroundStyle(AppTheme.textMuted)
                 } footer: {
                     Text(language.text("settings.developer_mode_footer"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
 
                 if WallpaperFeatureSupportPolicy.isSupported(
                     major: AppInfo.versionTuple.major
@@ -59,50 +85,103 @@ struct SettingsView: View {
                         NavigationLink {
                             WallpaperResetSettingsView()
                         } label: {
-                            Label(
-                                language.text("wallpaper.reset"),
-                                systemImage: "arrow.counterclockwise"
-                            )
+                            Label {
+                                Text(language.text("wallpaper.reset"))
+                                    .foregroundStyle(AppTheme.textPrimary)
+                            } icon: {
+                                Image(systemName: "arrow.counterclockwise")
+                                    .foregroundStyle(AppTheme.accent)
+                            }
                         }
                     } header: {
                         Text(language.text("tab.wallpapers"))
+                            .foregroundStyle(AppTheme.textMuted)
                     } footer: {
                         Text(language.text("wallpaper.reset_settings_footer"))
+                            .foregroundStyle(AppTheme.textMuted)
                     }
+                    .listRowBackground(AppTheme.cardBackground)
+                    .listRowSeparatorTint(AppTheme.cardBorder)
                 }
 
-                Section(language.text("common.device")) {
-                    LabeledContent(language.text("dashboard.hardware_model"), value: AppInfo.displayMachineName)
-                    LabeledContent(language.text("settings.ios_version"), value: "\(AppInfo.osVersion) (\(AppInfo.osBuild))")
+                Section {
+                    LabeledContent {
+                        Text(AppInfo.displayMachineName)
+                            .foregroundStyle(AppTheme.textMuted)
+                    } label: {
+                        Text(language.text("dashboard.hardware_model"))
+                            .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    LabeledContent {
+                        Text("\(AppInfo.osVersion) (\(AppInfo.osBuild))")
+                            .font(.subheadline.monospaced())
+                            .foregroundStyle(AppTheme.textMuted)
+                    } label: {
+                        Text(language.text("settings.ios_version"))
+                            .foregroundStyle(AppTheme.textPrimary)
+                    }
+                } header: {
+                    Text(language.text("common.device"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
 
                 Section {
                     HStack {
                         Text(language.text("settings.current_version"))
+                            .foregroundStyle(AppTheme.textPrimary)
                         Spacer()
-                        Text(language.text(appState.isSupported ? "settings.supported" : "settings.unsupported"))
-                        .foregroundStyle(appState.isSupported ? Color.green : Color.red)
+                        ObsidianBadge(
+                            text: language.text(appState.isSupported ? "settings.supported" : "settings.unsupported"),
+                            systemImage: appState.isSupported ? "checkmark.seal.fill" : "exclamationmark.triangle.fill",
+                            foreground: appState.isSupported ? AppTheme.okGreen : AppTheme.errRed,
+                            background: appState.isSupported ? AppTheme.okBackground : AppTheme.errBackground
+                        )
                     }
-                    LabeledContent("iOS 17", value: ExploitSupportPolicy.verifiedIOS17Range)
-                    LabeledContent("iOS 18", value: ExploitSupportPolicy.verifiedIOS18Range)
-                    LabeledContent("iOS 26", value: ExploitSupportPolicy.verifiedIOS26Range)
+                    LabeledContent {
+                        Text(ExploitSupportPolicy.verifiedIOS17Range)
+                            .font(.subheadline.monospaced())
+                            .foregroundStyle(AppTheme.textMuted)
+                    } label: {
+                        Text("iOS 17").foregroundStyle(AppTheme.textPrimary)
+                    }
+                    LabeledContent {
+                        Text(ExploitSupportPolicy.verifiedIOS18Range)
+                            .font(.subheadline.monospaced())
+                            .foregroundStyle(AppTheme.textMuted)
+                    } label: {
+                        Text("iOS 18").foregroundStyle(AppTheme.textPrimary)
+                    }
+                    LabeledContent {
+                        Text(ExploitSupportPolicy.verifiedIOS26Range)
+                            .font(.subheadline.monospaced())
+                            .foregroundStyle(AppTheme.textMuted)
+                    } label: {
+                        Text("iOS 26").foregroundStyle(AppTheme.textPrimary)
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("iOS 27.0")
-                            .font(.body)
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(AppTheme.textPrimary)
                         ForEach(ExploitSupportPolicy.verifiedIOS27Builds, id: \.build) { version in
                             Text(versionLabel(version))
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(AppTheme.textMuted)
                         }
                     }
                     .padding(.vertical, 2)
                 } header: {
                     Text(language.text("settings.verified_versions"))
+                        .foregroundStyle(AppTheme.textMuted)
                 } footer: {
                     Text(language.text("settings.supported_versions_footer"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
 
-                Section(language.text("settings.social_media")) {
+                Section {
                     creditsRow(
                         name: "GitHub",
                         role: language.text("social.github_role"),
@@ -113,9 +192,14 @@ struct SettingsView: View {
                         role: language.text("social.iosvn_role"),
                         url: "https://t.me/ioscrackvn"
                     )
+                } header: {
+                    Text(language.text("settings.social_media"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
 
-                Section(language.text("settings.credits")) {
+                Section {
                     creditsRow(
                         name: "YangJiii",
                         role: language.text("credit.yangjiii"),
@@ -141,8 +225,14 @@ struct SettingsView: View {
                         role: language.text("credit.forcequit"),
                         url: "https://github.com/forcequitOS"
                     )
+                } header: {
+                    Text(language.text("settings.credits"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
             }
+            .obsidianGroupedList()
             .tint(AppTheme.accent)
             .navigationTitle(language.text("settings.title"))
             .navigationBarTitleDisplayMode(.inline)
@@ -150,9 +240,11 @@ struct SettingsView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(language.text("common.done")) { dismiss() }
                         .fontWeight(.semibold)
+                        .foregroundStyle(AppTheme.accent)
                 }
             }
         }
+        .preferredColorScheme(.dark)
     }
 
     private var appVersion: String {
@@ -187,16 +279,24 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(name)
                             .font(.headline)
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(AppTheme.textPrimary)
                         Text(role)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(AppTheme.textMuted)
                     }
                     Spacer()
                     Image(systemName: "arrow.up.right")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(AppTheme.accent)
                         .frame(width: 28, height: 28)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(AppTheme.accentDim.opacity(0.65))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(AppTheme.accent.opacity(0.32), lineWidth: 1)
+                                )
+                        )
                 }
                 .contentShape(Rectangle())
             }

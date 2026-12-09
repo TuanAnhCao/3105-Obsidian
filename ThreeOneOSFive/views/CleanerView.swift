@@ -64,15 +64,20 @@ struct CleanerView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                AppSearchField(
-                    text: $searchText,
-                    prompt: language.text("cleaner.search"),
-                    clearLabel: language.text("common.clear")
-                )
-                Divider()
-                cleanerList
-                    .listStyle(.insetGrouped)
+            ZStack {
+                ObsidianBackdrop()
+                VStack(spacing: 0) {
+                    AppSearchField(
+                        text: $searchText,
+                        prompt: language.text("cleaner.search"),
+                        clearLabel: language.text("common.clear")
+                    )
+                    Rectangle()
+                        .fill(AppTheme.cardBorder.opacity(0.7))
+                        .frame(height: 1)
+                    cleanerList
+                        .obsidianGroupedList()
+                }
             }
             .navigationTitle(language.text("cleaner.title"))
             .navigationBarTitleDisplayMode(.inline)
@@ -85,6 +90,8 @@ struct CleanerView: View {
                 reload()
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
     }
 
     @ViewBuilder
@@ -101,34 +108,56 @@ struct CleanerView: View {
 
     private var summarySection: some View {
         Section {
-            LabeledContent(language.text("cleaner.available")) {
+            LabeledContent {
                 Text(sizeText(totalAvailableBytes))
                     .monospacedDigit()
+                    .foregroundStyle(AppTheme.textPrimary)
+            } label: {
+                Text(language.text("cleaner.available"))
+                    .foregroundStyle(AppTheme.textMuted)
             }
-            LabeledContent(language.text("cleaner.selected")) {
+            LabeledContent {
                 Text(language.text("cleaner.selected_summary", Int64(selectedBundleIDs.count), sizeText(selectedBytes)))
                     .monospacedDigit()
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppTheme.accent)
+            } label: {
+                Text(language.text("cleaner.selected"))
+                    .foregroundStyle(AppTheme.textMuted)
             }
             cleanAction
         } header: {
-            Label(language.text("cleaner.limited_mode"), systemImage: "checkmark.shield")
+            Label {
+                Text(language.text("cleaner.limited_mode"))
+                    .foregroundStyle(AppTheme.textMuted)
+            } icon: {
+                Image(systemName: "checkmark.shield.fill")
+                    .foregroundStyle(AppTheme.okGreen)
+            }
         } footer: {
             Text(language.text("cleaner.scope_footer"))
+                .foregroundStyle(AppTheme.textMuted)
         }
+        .listRowBackground(AppTheme.cardBackground)
+        .listRowSeparatorTint(AppTheme.cardBorder)
     }
 
     private var applicationsSection: some View {
         Section {
             if filteredRecords.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                        .foregroundStyle(.secondary)
+                VStack(spacing: 10) {
+                    AppRowIcon(
+                        systemName: "magnifyingglass",
+                        tint: AppTheme.textMuted,
+                        symbolSize: 20,
+                        frameSize: 48
+                    )
                     Text(language.text("browser.search_empty"))
                         .font(.headline)
+                        .foregroundStyle(AppTheme.textPrimary)
                     Text(language.text("cleaner.search_empty_message"))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -155,27 +184,31 @@ struct CleanerView: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(AppTheme.textMuted)
             .textCase(nil)
         } footer: {
             if !records.isEmpty {
                 Text(language.text("cleaner.apps_footer"))
+                    .foregroundStyle(AppTheme.textMuted)
             }
         }
+        .listRowBackground(AppTheme.cardBackground)
+        .listRowSeparatorTint(AppTheme.cardBorder)
     }
 
     private func applicationRow(_ record: CleanerAppRecord) -> some View {
-        HStack(spacing: 10) {
+        let isSelected = selectedBundleIDs.contains(record.id)
+        return HStack(spacing: 10) {
             BrowserAppIcon(app: record.app)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(record.app.displayName)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 Text(record.app.bundleID)
                     .font(.caption2.monospaced())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.textMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -184,18 +217,18 @@ struct CleanerView: View {
 
             Text(sizeText(record.usage.totalBytes))
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
 
-            Image(systemName: selectedBundleIDs.contains(record.id) ? "checkmark.circle.fill" : "circle")
+            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: AppTheme.selectionIconSize, weight: .medium))
-                .foregroundStyle(selectedBundleIDs.contains(record.id) ? AppTheme.accent : Color.secondary)
+                .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.textMuted.opacity(0.6))
                 .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
         .accessibilityValue(
-            selectedBundleIDs.contains(record.id)
+            isSelected
                 ? language.text("cleaner.accessibility_selected")
                 : language.text("cleaner.accessibility_not_selected")
         )
@@ -302,39 +335,46 @@ struct CleanerView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(ObsidianPrimaryButtonStyle())
         .disabled(selectedBundleIDs.isEmpty || isBusy)
         .padding(.vertical, 4)
     }
 
     private var emptySection: some View {
         Section {
-            VStack(spacing: 12) {
+            VStack(spacing: 14) {
                 if isScanning {
                     ProgressView()
+                        .tint(AppTheme.accent)
                     Text(language.text("cleaner.scanning"))
                         .font(.headline)
+                        .foregroundStyle(AppTheme.textPrimary)
                     Text(language.text("cleaner.scanned_count", Int64(scannedAppCount)))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                 } else {
-                    Image(systemName: "checkmark.circle")
-                        .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                        .foregroundStyle(.secondary)
+                    AppRowIcon(
+                        systemName: "checkmark.circle",
+                        tint: AppTheme.okGreen,
+                        symbolSize: 24,
+                        frameSize: 56
+                    )
                     Text(language.text("cleaner.empty_title"))
                         .font(.headline)
+                        .foregroundStyle(AppTheme.textPrimary)
                     Text(language.text("cleaner.empty_message"))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                     Button(language.text("cleaner.scan_again")) { reload() }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
+                        .buttonStyle(ObsidianSecondaryButtonStyle())
                 }
             }
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 32)
         }
+        .listRowBackground(AppTheme.cardBackground)
+        .listRowSeparatorTint(AppTheme.cardBorder)
     }
 
     private func alert(for alert: CleanerAlert) -> Alert {

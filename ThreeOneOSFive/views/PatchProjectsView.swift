@@ -96,29 +96,37 @@ struct PatchProjectsView: View {
                     clearLabel: language.text("common.clear")
                 )
                 Divider()
+                    .overlay(AppTheme.cardBorder)
                 List {
                     if !hasLocalContent && (store.isBusy || isImportingWallpapers) {
                         loadingState
                             .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     } else if !hasLocalContent {
                         emptyState
                             .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     } else if !hasSearchResults && !store.isBusy {
                         searchEmptyState
                             .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     } else {
                         if !filteredItems.isEmpty {
-                            Section(language.text("patch.title")) {
+                            Section {
                                 ForEach(filteredItems) { item in
                                     itemRow(item)
+                                        .listRowBackground(AppTheme.cardBackground)
                                 }
                                 .onDelete { offsets in
                                     offsets.map { filteredItems[$0] }.forEach(store.delete)
                                 }
+                            } header: {
+                                Text(language.text("patch.title"))
+                                    .foregroundStyle(AppTheme.textMuted)
                             }
                         }
                         if !filteredWallpaperPackages.isEmpty {
-                            Section(language.text("tab.wallpapers")) {
+                            Section {
                                 ForEach(filteredWallpaperPackages) { package in
                                     NavigationLink {
                                         InstalledWallpaperPackageDetailView(
@@ -128,6 +136,7 @@ struct PatchProjectsView: View {
                                     } label: {
                                         wallpaperRow(package)
                                     }
+                                    .listRowBackground(AppTheme.cardBackground)
                                     .swipeActions(
                                         edge: .trailing,
                                         allowsFullSwipe: false
@@ -142,17 +151,26 @@ struct PatchProjectsView: View {
                                         }
                                     }
                                 }
+                            } header: {
+                                Text(language.text("tab.wallpapers"))
+                                    .foregroundStyle(AppTheme.textMuted)
                             }
                         }
                     }
                     if cleanerEnabled {
-                        Section(language.text("repository.utilities")) {
+                        Section {
                             cleanerRow
+                                .listRowBackground(AppTheme.cardBackground)
+                        } header: {
+                            Text(language.text("repository.utilities"))
+                                .foregroundStyle(AppTheme.textMuted)
                         }
                     }
                 }
                 .listStyle(.insetGrouped)
+                .obsidianGroupedList()
             }
+            .background(ObsidianBackdrop())
             .navigationTitle(language.text("tab.installed"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -178,9 +196,10 @@ struct PatchProjectsView: View {
                         }
                     } label: {
                         if store.isBusy || isImportingWallpapers {
-                            ProgressView()
+                            ProgressView().tint(AppTheme.accent)
                         } else {
-                            Image(systemName: "plus")
+                            Image(systemName: "plus.circle.fill")
+                                .foregroundStyle(AppTheme.accent)
                         }
                     }
                     .disabled(store.isBusy || isImportingWallpapers)
@@ -435,49 +454,66 @@ struct PatchProjectsView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "shippingbox")
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(AppTheme.accent)
+        VStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(AppTheme.accentDim)
+                    .frame(width: 64, height: 64)
+                Image(systemName: "shippingbox")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+            }
             Text(language.text("installed.empty_title"))
-                .font(.headline)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
             Text(language.text("installed.empty_message"))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .multilineTextAlignment(.center)
             Button(language.text("patch.new")) { showCreate = true }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(ObsidianPrimaryButtonStyle())
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
+        .padding(.vertical, 44)
+        .padding(.horizontal, 20)
+        .obsidianCard()
     }
 
     private var loadingState: some View {
         VStack(spacing: 12) {
-            ProgressView()
+            ProgressView().tint(AppTheme.accent)
             Text(language.text("installed.loading"))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
+        .padding(.vertical, 52)
+        .obsidianCard()
     }
 
     private var searchEmptyState: some View {
         VStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(.secondary)
+            ZStack {
+                Circle()
+                    .fill(AppTheme.cardElevated)
+                    .frame(width: 58, height: 58)
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(AppTheme.textMuted)
+            }
             Text(language.text("patch.search_empty"))
-                .font(.headline)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
             Text(language.text("patch.search_empty_message"))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
+        .padding(.vertical, 48)
+        .padding(.horizontal, 20)
+        .obsidianCard()
     }
 }
 
@@ -593,16 +629,19 @@ struct PatchUnlockView: View {
             Form {
                 Section {
                     SecureField(language.text("patch.password"), text: $password)
+                        .foregroundStyle(AppTheme.textPrimary)
                         .textContentType(.password)
                         .submitLabel(.done)
                         .onSubmit(unlock)
                         .onChange(of: password) { _ in
                             store.clearUnlockError()
                         }
+                        .listRowBackground(AppTheme.cardBackground)
                     if let errorKey = store.unlockErrorKey {
                         Text(language.text(errorKey))
                             .font(.footnote)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(AppTheme.errRed)
+                            .listRowBackground(AppTheme.cardBackground)
                     }
                 } footer: {
                     if let origin = request.origin {
@@ -610,11 +649,14 @@ struct PatchUnlockView: View {
                             "patch.password_repo_contact",
                             origin.repositoryName
                         ))
+                        .foregroundStyle(AppTheme.textMuted)
                     } else {
                         Text(language.text("patch.password_once_message"))
+                            .foregroundStyle(AppTheme.textMuted)
                     }
                 }
             }
+            .obsidianGroupedList()
             .navigationTitle(language.text("patch.unlock"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -682,12 +724,13 @@ private struct PatchProjectDetailView: View {
     var body: some View {
         List {
             if let item, let project = item.project {
-                Section(language.text("patch.information")) {
+                Section {
                     if !project.author.isEmpty {
                         patchInfoRow(
                             label: language.text("patch.author"),
                             value: project.author
                         )
+                        .listRowBackground(AppTheme.cardBackground)
                     }
                     patchInfoRow(label: language.text("patch.privacy")) {
                         Label(
@@ -698,14 +741,19 @@ private struct PatchProjectDetailView: View {
                                 ? "eye.slash.fill"
                                 : "eye"
                         )
-                        .foregroundStyle(project.isPrivate ? AppTheme.accent : Color.secondary)
+                        .foregroundStyle(project.isPrivate ? AppTheme.accent : AppTheme.textMuted)
                     }
+                    .listRowBackground(AppTheme.cardBackground)
                     if let origin = item.origin {
                         patchInfoRow(
                             label: language.text("repository.source"),
                             value: origin.repositoryName
                         )
+                        .listRowBackground(AppTheme.cardBackground)
                     }
+                } header: {
+                    Text(language.text("patch.information"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
 
                 if project.isPrivate && !item.canInspectContents {
@@ -802,7 +850,9 @@ private struct PatchProjectDetailView: View {
                         showApplyConfirmation = true
                     } label: {
                         actionLabel("patch.apply", systemImage: "checkmark.shield.fill")
+                            .foregroundStyle(AppTheme.okGreen)
                     }
+                    .listRowBackground(AppTheme.cardBackground)
                     .disabled(isWorking || receipt != nil)
 
                     if receipt != nil {
@@ -810,27 +860,35 @@ private struct PatchProjectDetailView: View {
                             showResetConfirmation = true
                         } label: {
                             actionLabel("patch.reset", systemImage: "arrow.counterclockwise.circle")
+                                .foregroundStyle(AppTheme.warnAmber)
                         }
+                        .listRowBackground(AppTheme.cardBackground)
                         .disabled(isWorking)
 
                         Button(role: .destructive) {
                             showRestoreConfirmation = true
                         } label: {
                             actionLabel("patch.restore", systemImage: "arrow.uturn.backward.circle")
+                                .foregroundStyle(AppTheme.errRed)
                         }
+                        .listRowBackground(AppTheme.cardBackground)
                         .disabled(isWorking)
                     }
 
                     Button(action: prepareExport) {
                         actionLabel("patch.export", systemImage: "square.and.arrow.up")
+                            .foregroundStyle(AppTheme.accentBright)
                     }
+                    .listRowBackground(AppTheme.cardBackground)
                     .disabled(isWorking)
                 } footer: {
                     Text(language.text("patch.apply_footer"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .obsidianGroupedList()
         .navigationTitle(item?.project?.name ?? language.text("patch.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

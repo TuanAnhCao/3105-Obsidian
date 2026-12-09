@@ -32,13 +32,17 @@ struct FilesTabSwitcherView: View {
                         }
                         .tint(AppTheme.accent)
                     }
+                    .listRowBackground(AppTheme.cardBackground)
+                    .listRowSeparatorTint(AppTheme.cardBorder)
                 }
             }
+            .obsidianGroupedList()
             .navigationTitle(language.text("browser.tabs"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("common.done")) { dismiss() }
+                        .foregroundStyle(AppTheme.accent)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -46,6 +50,7 @@ struct FilesTabSwitcherView: View {
                         dismiss()
                     } label: {
                         Image(systemName: "plus")
+                            .foregroundStyle(AppTheme.accent)
                     }
                     .accessibilityLabel(language.text("browser.new_tab"))
                 }
@@ -68,30 +73,36 @@ struct FilesTabSwitcherView: View {
                 Text(language.text("browser.tab_name_message"))
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
     }
 
     private func tabRow(_ tab: FilesTabState) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: tab.id == session.selectedTabID ? "folder.fill" : "folder")
-                .foregroundStyle(tab.id == session.selectedTabID ? AppTheme.accent : Color.secondary)
-                .frame(width: 28)
+        let isSelected = tab.id == session.selectedTabID
+        return HStack(spacing: 12) {
+            AppRowIcon(
+                systemName: isSelected ? "folder.fill" : "folder",
+                tint: isSelected ? AppTheme.accent : AppTheme.textMuted,
+                symbolSize: 15,
+                frameSize: 34
+            )
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(tab.displayTitle(defaultTitle: language.text("browser.tabs_root")))
-                    .font(.body.weight(tab.id == session.selectedTabID ? .semibold : .regular))
-                    .foregroundStyle(.primary)
+                    .font(.body.weight(isSelected ? .semibold : .regular))
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(1)
                 Text(tab.currentPath ?? language.text("browser.tabs_root_detail"))
                     .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.textMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
 
             Spacer()
-            if tab.id == session.selectedTabID {
-                Image(systemName: "checkmark")
-                    .font(.caption.weight(.semibold))
+            if isSelected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.body)
                     .foregroundStyle(AppTheme.accent)
             }
         }

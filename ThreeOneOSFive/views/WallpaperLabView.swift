@@ -35,7 +35,7 @@ struct WallpaperLabView: View {
                 accessSection
                 packagesSection
             }
-            .listStyle(.insetGrouped)
+            .obsidianGroupedList()
             .navigationTitle(language.text("wallpaper.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
@@ -83,6 +83,8 @@ struct WallpaperLabView: View {
 #endif
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
     }
 
     private var accessSection: some View {
@@ -97,11 +99,13 @@ struct WallpaperLabView: View {
                             ? "checkmark.shield.fill"
                             : "exclamationmark.triangle.fill"
                     )
-                    .foregroundStyle(report.canInstall ? Color.green : Color.orange)
+                    .foregroundStyle(report.canInstall ? AppTheme.okGreen : AppTheme.warnAmber)
                     Spacer()
-                    Text("MHA-C2")
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
+                    ObsidianBadge(
+                        text: "MHA-C2",
+                        foreground: AppTheme.accent,
+                        background: AppTheme.accentDim
+                    )
                 }
                 Text(
                     language.text(
@@ -112,35 +116,47 @@ struct WallpaperLabView: View {
                     )
                 )
                 .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
             } else if let accessError {
                 Label(accessError, systemImage: "xmark.shield.fill")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(AppTheme.errRed)
                 Button(language.text("wallpaper.try_again")) { checkAccess() }
+                    .foregroundStyle(AppTheme.accent)
             } else {
                 HStack(spacing: 10) {
                     ProgressView()
+                        .tint(AppTheme.accent)
                     Text(language.text("wallpaper.checking"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
             }
-        } header: { Text(language.text("wallpaper.access")) }
+        } header: {
+            Text(language.text("wallpaper.access"))
+                .foregroundStyle(AppTheme.textMuted)
+        }
+        .listRowBackground(AppTheme.cardBackground)
+        .listRowSeparatorTint(AppTheme.cardBorder)
     }
 
     private var packagesSection: some View {
         Section {
             if packages.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "photo.badge.plus")
-                        .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                        .foregroundStyle(AppTheme.accent)
+                VStack(spacing: 12) {
+                    AppRowIcon(
+                        systemName: "photo.badge.plus",
+                        tint: AppTheme.accent,
+                        symbolSize: 24,
+                        frameSize: 56
+                    )
                     Text(language.text("wallpaper.empty_packages"))
                         .font(.headline)
+                        .foregroundStyle(AppTheme.textPrimary)
                     Text(language.text("wallpaper.empty_packages_message"))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                         .multilineTextAlignment(.center)
                     Button(language.text("wallpaper.import")) { showImporter = true }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(ObsidianPrimaryButtonStyle())
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
@@ -161,18 +177,22 @@ struct WallpaperLabView: View {
             }
         } header: {
             Text(language.text("wallpaper.packages"))
+                .foregroundStyle(AppTheme.textMuted)
         } footer: {
             Text(language.text("wallpaper.after_apply_guide"))
+                .foregroundStyle(AppTheme.textMuted)
         }
+        .listRowBackground(AppTheme.cardBackground)
+        .listRowSeparatorTint(AppTheme.cardBorder)
     }
 
     private func packageRow(_ package: WallpaperStagedPackage) -> some View {
         HStack(spacing: 12) {
-            AppRowIcon(systemName: "photo.on.rectangle.angled")
+            AppRowIcon(systemName: "photo.on.rectangle.angled", tint: AppTheme.accent)
             VStack(alignment: .leading, spacing: 3) {
                 Text(package.displayName)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(1)
                 Text(
                     language.text(
@@ -182,7 +202,7 @@ struct WallpaperLabView: View {
                     )
                 )
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
             }
         }
         .contentShape(Rectangle())
@@ -216,15 +236,17 @@ struct WallpaperLabView: View {
     private var busyOverlay: some View {
         if isBusy {
             ZStack {
-                Color.black.opacity(0.12).ignoresSafeArea()
+                Color.black.opacity(0.45).ignoresSafeArea()
                 VStack(spacing: 12) {
                     ProgressView()
+                        .tint(AppTheme.accent)
                     Text(language.text(operationKey))
                         .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 18)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .obsidianCard(cornerRadius: 16, elevated: true, topAccent: AppTheme.accent)
             }
         }
     }
@@ -436,62 +458,76 @@ private struct WallpaperPackageDetailView: View {
                 HStack(spacing: 14) {
                     AppRowIcon(
                         systemName: "photo.on.rectangle.angled",
+                        tint: AppTheme.accent,
                         symbolSize: 24,
                         frameSize: 52
                     )
                     VStack(alignment: .leading, spacing: 4) {
                         Text(package.displayName)
                             .font(.title3.weight(.bold))
+                            .foregroundStyle(AppTheme.textPrimary)
                         Text(language.text(
                             "wallpaper.package_summary",
                             Int64(package.payload.descriptors.count),
                             sizeText(package.payload.totalBytes)
                         ))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                         Text(language.text(
                             "wallpaper.package_files",
                             Int64(package.payload.fileCount)
                         ))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                     }
                 }
                 .padding(.vertical, 6)
             }
+            .listRowBackground(AppTheme.cardBackground)
+            .listRowSeparatorTint(AppTheme.cardBorder)
 
-            Section(language.text("wallpaper.package_details")) {
+            Section {
                 ForEach(package.payload.descriptors) { descriptor in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(descriptor.directoryURL.lastPathComponent)
                             .font(.body.weight(.semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
                         Text(descriptor.extensionIdentifier)
                             .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(AppTheme.textMuted)
                             .lineLimit(2)
                         Text(
                             "\(descriptor.fileCount) · \(sizeText(descriptor.byteCount))"
                         )
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.textMuted)
                     }
                     .padding(.vertical, 3)
                 }
+            } header: {
+                Text(language.text("wallpaper.package_details"))
+                    .foregroundStyle(AppTheme.textMuted)
             }
+            .listRowBackground(AppTheme.cardBackground)
+            .listRowSeparatorTint(AppTheme.cardBorder)
 
             Section {
                 Button(action: onApply) {
                     Text(language.text("wallpaper.install"))
-                        .fontWeight(.semibold)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(ObsidianPrimaryButtonStyle())
                 .disabled(!canInstall)
             } footer: {
                 Text(language.text("wallpaper.after_apply_guide"))
+                    .foregroundStyle(AppTheme.textMuted)
             }
+            .listRowBackground(AppTheme.cardBackground)
+            .listRowSeparatorTint(AppTheme.cardBorder)
         }
-        .listStyle(.insetGrouped)
+        .obsidianGroupedList()
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
         .navigationTitle(package.displayName)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -529,18 +565,17 @@ struct InstalledWallpaperPackageDetailView: View {
     private var busyOverlay: some View {
         if isBusy {
             ZStack {
-                Color.black.opacity(0.12).ignoresSafeArea()
+                Color.black.opacity(0.45).ignoresSafeArea()
                 VStack(spacing: 12) {
                     ProgressView()
+                        .tint(AppTheme.accent)
                     Text(language.text(operationKey))
                         .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 18)
-                .background(
-                    .regularMaterial,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                )
+                .obsidianCard(cornerRadius: 16, elevated: true, topAccent: AppTheme.accent)
             }
         }
     }
@@ -669,7 +704,7 @@ struct WallpaperResetSettingsView: View {
 
     var body: some View {
         List {
-            Section(language.text("wallpaper.access")) {
+            Section {
                 if let report {
                     Label(
                         language.text(
@@ -681,19 +716,28 @@ struct WallpaperResetSettingsView: View {
                             ? "checkmark.shield.fill"
                             : "exclamationmark.triangle.fill"
                     )
-                    .foregroundStyle(report.canInstall ? Color.green : Color.orange)
-                    LabeledContent(language.text("wallpaper.custom_count")) {
+                    .foregroundStyle(report.canInstall ? AppTheme.okGreen : AppTheme.warnAmber)
+                    LabeledContent {
                         Text("\(report.customDescriptorCount)")
                             .monospacedDigit()
+                            .foregroundStyle(AppTheme.textMuted)
+                    } label: {
+                        Text(language.text("wallpaper.custom_count"))
+                            .foregroundStyle(AppTheme.textPrimary)
                     }
                 } else if !isBusy {
                     Label(
                         language.text("wallpaper.error.access"),
                         systemImage: "xmark.shield.fill"
                     )
-                    .foregroundStyle(.red)
+                    .foregroundStyle(AppTheme.errRed)
                 }
+            } header: {
+                Text(language.text("wallpaper.access"))
+                    .foregroundStyle(AppTheme.textMuted)
             }
+            .listRowBackground(AppTheme.cardBackground)
+            .listRowSeparatorTint(AppTheme.cardBorder)
 
             if let report, report.customDescriptorCount > 0 {
                 Section {
@@ -708,29 +752,37 @@ struct WallpaperResetSettingsView: View {
                     .disabled(isBusy || !report.canInstall)
                 } footer: {
                     Text(language.text("wallpaper.reset_footer"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
             } else if report != nil {
                 Section {
-                    VStack(spacing: 10) {
-                        Image(systemName: "photo.stack")
-                            .font(.system(
-                                size: AppTheme.emptyIconSize,
-                                weight: .light
-                            ))
-                            .foregroundStyle(AppTheme.accent)
+                    VStack(spacing: 12) {
+                        AppRowIcon(
+                            systemName: "photo.stack",
+                            tint: AppTheme.accent,
+                            symbolSize: 22,
+                            frameSize: 52
+                        )
                         Text(language.text("wallpaper.no_custom_title"))
                             .font(.headline)
+                            .foregroundStyle(AppTheme.textPrimary)
                         Text(language.text("wallpaper.no_custom_message"))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(AppTheme.textMuted)
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 28)
                 }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
             }
         }
-        .listStyle(.insetGrouped)
+        .obsidianGroupedList()
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
         .navigationTitle(language.text("wallpaper.reset"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -751,18 +803,17 @@ struct WallpaperResetSettingsView: View {
     private var busyOverlay: some View {
         if isBusy {
             ZStack {
-                Color.black.opacity(0.12).ignoresSafeArea()
+                Color.black.opacity(0.45).ignoresSafeArea()
                 VStack(spacing: 12) {
                     ProgressView()
+                        .tint(AppTheme.accent)
                     Text(language.text(operationKey))
                         .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppTheme.textPrimary)
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 18)
-                .background(
-                    .regularMaterial,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-                )
+                .obsidianCard(cornerRadius: 16, elevated: true, topAccent: AppTheme.accent)
             }
         }
     }

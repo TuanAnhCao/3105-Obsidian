@@ -12,22 +12,23 @@ struct RepositoryHomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 28) {
+                LazyVStack(alignment: .leading, spacing: 24) {
+                    heroHeaderCard
+
                     if feed.isEmpty {
                         emptyContent
                     } else {
                         featuredFeed
                         recentPackages
                     }
-
                 }
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, AppTheme.contentCardInset)
-                .padding(.top, 16)
+                .padding(.top, 14)
                 .padding(.bottom, 32)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(ObsidianBackdrop())
             .refreshable {
                 await store.refreshAllAndWait()
                 rebuildFeed()
@@ -54,6 +55,52 @@ struct RepositoryHomeView: View {
                 rebuildFeed()
             }
         }
+    }
+
+    private var heroHeaderCard: some View {
+        HStack(spacing: 14) {
+            AppLogo(size: 50)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text("3105")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(AppTheme.textPrimary)
+
+                    ObsidianBadge(
+                        text: "iOS \(AppInfo.osVersion)",
+                        systemImage: "iphone",
+                        foreground: AppTheme.accentBright,
+                        background: AppTheme.accentDim.opacity(0.9)
+                    )
+                }
+
+                HStack(spacing: 8) {
+                    ObsidianBadge(
+                        text: "\(store.sources.count) · \(language.text("repository.sources"))",
+                        systemImage: "shippingbox.fill",
+                        foreground: AppTheme.textPrimary,
+                        background: AppTheme.cardElevated
+                    )
+                    if !store.packages.isEmpty {
+                        ObsidianBadge(
+                            text: language.text("repository.package_count", Int64(store.packages.count)),
+                            foreground: AppTheme.okGreen,
+                            background: AppTheme.okBackground
+                        )
+                    }
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            if store.isRefreshing {
+                ProgressView()
+                    .tint(AppTheme.accent)
+            }
+        }
+        .padding(16)
+        .obsidianCard(topAccent: true)
     }
 
     private var emptyContent: some View {
@@ -113,41 +160,38 @@ struct RepositoryHomeView: View {
                                 RepositoryPackageRow(record: record)
                                 Spacer(minLength: 8)
                                 Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(AppTheme.accent.opacity(0.8))
                                     .accessibilityHidden(true)
                             }
                             .padding(.horizontal, AppTheme.contentCardPadding)
-                            .padding(.vertical, 8)
+                            .padding(.vertical, 10)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(RepositoryCardButtonStyle())
 
                         if index < remaining.count - 1 {
                             Divider()
+                                .overlay(AppTheme.cardBorder)
                                 .padding(.leading, 68)
                         }
                     }
                 }
-                .background(
-                    Color(uiColor: .systemBackground),
-                    in: RoundedRectangle(
-                        cornerRadius: AppTheme.contentCardCornerRadius,
-                        style: .continuous
-                    )
-                )
-                .overlay {
-                    AppCardBorder()
-                }
+                .obsidianCard()
             }
         }
     }
 
     private func sectionHeader(_ key: String) -> some View {
-        Text(language.text(key))
-            .font(.title3.weight(.bold))
-            .foregroundStyle(.primary)
-            .textCase(nil)
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(AppTheme.accent)
+                .frame(width: 4, height: 18)
+            Text(language.text(key))
+                .font(.title3.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
+                .textCase(nil)
+        }
     }
 
     private func marketplaceEmpty(
@@ -155,30 +199,27 @@ struct RepositoryHomeView: View {
         titleKey: String,
         messageKey: String
     ) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(AppTheme.accent)
+        VStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(AppTheme.accentDim)
+                    .frame(width: 68, height: 68)
+                Image(systemName: systemImage)
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+            }
             Text(language.text(titleKey))
-                .font(.headline)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
             Text(language.text(messageKey))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 48)
-        .background(
-            Color(uiColor: .systemBackground),
-            in: RoundedRectangle(
-                cornerRadius: AppTheme.contentCardCornerRadius,
-                style: .continuous
-            )
-        )
-        .overlay {
-            AppCardBorder()
-        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 44)
+        .obsidianCard()
     }
 
     private func rebuildFeed() {
@@ -189,31 +230,31 @@ struct RepositoryHomeView: View {
         min(feed.count, 3)
     }
 
-    private var featuredCardSpacing: CGFloat { 10 }
+    private var featuredCardSpacing: CGFloat { 12 }
 
     private var featuredCardHeight: CGFloat {
         if dynamicTypeSize.isAccessibilitySize {
-            return 180
+            return 190
         }
         if dynamicTypeSize >= .xxLarge {
-            return 140
+            return 154
         }
-        return 112
+        return 132
     }
 
     private func featuredCardWidth(availableWidth: CGFloat) -> CGFloat {
         if dynamicTypeSize.isAccessibilitySize {
-            return min(320, max(260, availableWidth * 0.82))
+            return min(320, max(260, availableWidth * 0.84))
         }
         if dynamicTypeSize >= .xxLarge {
             return min(
-                260,
-                max(200, (availableWidth - featuredCardSpacing) / 1.45)
+                270,
+                max(210, (availableWidth - featuredCardSpacing) / 1.45)
             )
         }
         return min(
-            240,
-            max(140, (availableWidth - featuredCardSpacing) / 2)
+            248,
+            max(150, (availableWidth - featuredCardSpacing) / 1.9)
         )
     }
 }
@@ -235,17 +276,20 @@ struct RepositoryNewView: View {
                     Section {
                         emptyState
                     }
+                    .listRowBackground(AppTheme.cardBackground)
                 } else {
                     Section {
                         ForEach(packages) { record in
                             NavigationLink(value: record) {
                                 RepositoryNewPackageRow(record: record)
                             }
+                            .listRowBackground(AppTheme.cardBackground)
                         }
                     }
                 }
             }
             .listStyle(.insetGrouped)
+            .obsidianGroupedList()
             .navigationTitle(language.text("tab.new"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -284,33 +328,40 @@ struct RepositoryNewView: View {
         if store.isRefreshing && !store.sources.isEmpty {
             HStack(spacing: 10) {
                 ProgressView()
+                    .tint(AppTheme.accent)
                 Text(language.text("repository.refreshing"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.textMuted)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 32)
         } else {
             VStack(spacing: 12) {
-                Image(systemName: store.sources.isEmpty ? "shippingbox" : "clock")
-                    .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                    .foregroundStyle(AppTheme.accent)
+                ZStack {
+                    Circle()
+                        .fill(AppTheme.accentDim)
+                        .frame(width: 60, height: 60)
+                    Image(systemName: store.sources.isEmpty ? "shippingbox" : "clock")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(AppTheme.accent)
+                }
                 Text(language.text(
                     store.sources.isEmpty
                         ? "repository.no_sources_title"
                         : "repository.new_empty_title"
                 ))
-                .font(.headline)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
                 Text(language.text(
                     store.sources.isEmpty
                         ? "repository.no_sources_message"
                         : "repository.new_empty_message"
                 ))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 48)
+            .padding(.vertical, 44)
         }
     }
 
@@ -369,32 +420,38 @@ struct RepositorySearchView: View {
                     clearLabel: language.text("common.clear")
                 )
                 Divider()
+                    .overlay(AppTheme.cardBorder)
                 List {
                     if query.isEmpty {
                         searchPrompt
                             .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     } else if results.isEmpty {
                         searchEmpty
                             .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     } else {
-                        Section(language.text(
-                            "repository.search_results",
-                            Int64(results.count)
-                        )) {
+                        Section {
                             ForEach(results) { record in
                                 NavigationLink(value: record) {
                                     RepositoryPackageRow(record: record)
                                 }
+                                .listRowBackground(AppTheme.cardBackground)
                             }
+                        } header: {
+                            Text(language.text("repository.search_results", Int64(results.count)))
+                                .foregroundStyle(AppTheme.textMuted)
                         }
                     }
                 }
                 .listStyle(.insetGrouped)
+                .obsidianGroupedList()
                 .scrollDismissesKeyboard(.interactively)
                 .refreshable {
                     await store.refreshAllAndWait()
                 }
             }
+            .background(ObsidianBackdrop())
             .navigationTitle(language.text("repository.search"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -415,34 +472,50 @@ struct RepositorySearchView: View {
 
     private var searchPrompt: some View {
         VStack(spacing: 12) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(AppTheme.accent)
+            ZStack {
+                Circle()
+                    .fill(AppTheme.accentDim)
+                    .frame(width: 64, height: 64)
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+            }
             Text(language.text("repository.search_title"))
-                .font(.headline)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
             Text(language.text("repository.search_message"))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
+        .padding(.vertical, 52)
+        .padding(.horizontal, 20)
+        .obsidianCard()
     }
 
     private var searchEmpty: some View {
         VStack(spacing: 12) {
-            Image(systemName: "shippingbox")
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(.secondary)
+            ZStack {
+                Circle()
+                    .fill(AppTheme.cardElevated)
+                    .frame(width: 64, height: 64)
+                Image(systemName: "shippingbox")
+                    .font(.system(size: 26, weight: .medium))
+                    .foregroundStyle(AppTheme.textMuted)
+            }
             Text(language.text("repository.search_empty"))
-                .font(.headline)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(AppTheme.textPrimary)
             Text(language.text("repository.search_empty_message"))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 64)
+        .padding(.vertical, 52)
+        .padding(.horizontal, 20)
+        .obsidianCard()
     }
 }
 
@@ -459,43 +532,53 @@ private struct RepositoryFeaturedCard: View {
 
             LinearGradient(
                 stops: [
-                    .init(color: .clear, location: 0.28),
-                    .init(color: .black.opacity(0.16), location: 0.56),
-                    .init(color: .black.opacity(0.78), location: 1)
+                    .init(color: AppTheme.pageBackground.opacity(0.05), location: 0.15),
+                    .init(color: AppTheme.pageBackground.opacity(0.45), location: 0.52),
+                    .init(color: AppTheme.pageBackground.opacity(0.92), location: 1.0),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
             .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(record.package.version)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(AppTheme.accentBright)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(AppTheme.accentDim.opacity(0.92), in: Capsule())
+                    Spacer(minLength: 0)
+                }
+
+                Spacer(minLength: 0)
+
                 Text(record.package.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
 
                 Text(record.package.author)
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.84))
+                    .foregroundStyle(AppTheme.textMuted)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .shadow(color: .black.opacity(0.42), radius: 1, y: 1)
+            .padding(12)
         }
         .frame(width: width, height: height, alignment: .bottomLeading)
-        .background(Color(uiColor: .secondarySystemFill))
-        .clipShape(
-            RoundedRectangle(
-                cornerRadius: 14,
-                style: .continuous
-            )
-        )
+        .background(AppTheme.cardElevated)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(
-                    Color(uiColor: .separator).opacity(0.24),
-                    lineWidth: 0.5
+                    LinearGradient(
+                        colors: [AppTheme.accent.opacity(0.42), AppTheme.cardBorder],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.0
                 )
                 .accessibilityHidden(true)
         }
@@ -509,20 +592,18 @@ private struct RepositoryFeaturedCard: View {
 
     private var artwork: some View {
         Rectangle()
-            .fill(Color(uiColor: .secondarySystemFill))
+            .fill(AppTheme.cardElevated)
             .overlay {
                 if let image = imageLoader.image {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if imageLoader.didFail {
-                    placeholder
-                } else if record.package.iconURL == nil {
+                } else if imageLoader.didFail || record.package.iconURL == nil {
                     placeholder
                 } else {
                     ProgressView()
-                        .tint(.white)
+                        .tint(AppTheme.accent)
                 }
             }
             .clipped()
@@ -533,8 +614,8 @@ private struct RepositoryFeaturedCard: View {
         Image(systemName: record.package.kind == .wallpaper
             ? "photo.fill"
             : "shippingbox.fill")
-            .font(.system(size: 30, weight: .medium))
-            .foregroundStyle(.white.opacity(0.82))
+            .font(.system(size: 32, weight: .medium))
+            .foregroundStyle(AppTheme.accent.opacity(0.65))
     }
 }
 
@@ -543,7 +624,8 @@ private struct RepositoryCardButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.72 : 1)
+            .opacity(configuration.isPressed ? 0.76 : 1)
+            .scaleEffect(configuration.isPressed ? 0.99 : 1)
             .animation(
                 reduceMotion ? nil : .easeOut(duration: 0.12),
                 value: configuration.isPressed
@@ -557,11 +639,11 @@ private struct RepositoryNewPackageRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RepositoryPackageIcon(package: record.package, size: 38)
-            VStack(alignment: .leading, spacing: 3) {
+            RepositoryPackageIcon(package: record.package, size: 42)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(record.package.name)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(2)
                 Text(language.text(
                     "repository.home_package_meta",
@@ -569,7 +651,7 @@ private struct RepositoryNewPackageRow: View {
                     record.sourceName
                 ))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .lineLimit(1)
             }
             Spacer(minLength: 8)
@@ -578,12 +660,15 @@ private struct RepositoryNewPackageRow: View {
                     publishedAt,
                     format: .dateTime.day().month(.abbreviated)
                 )
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.secondary)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(AppTheme.accentBright)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(AppTheme.accentDim.opacity(0.8), in: Capsule())
                 .multilineTextAlignment(.trailing)
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 }

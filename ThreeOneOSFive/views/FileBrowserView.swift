@@ -83,46 +83,57 @@ struct FileBrowserView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            AppSearchField(
-                text: $fileSearchText,
-                prompt: language.text("browser.search_files"),
-                clearLabel: language.text("common.clear")
-            )
-            Divider()
-            List {
-                Section {
-                    ForEach(filteredEntries) { entry in
-                        fileRow(entry)
+        ZStack {
+            ObsidianBackdrop()
+            VStack(spacing: 0) {
+                AppSearchField(
+                    text: $fileSearchText,
+                    prompt: language.text("browser.search_files"),
+                    clearLabel: language.text("common.clear")
+                )
+                Rectangle()
+                    .fill(AppTheme.cardBorder.opacity(0.7))
+                    .frame(height: 1)
+                List {
+                    Section {
+                        ForEach(filteredEntries) { entry in
+                            fileRow(entry)
+                        }
+                    } header: {
+                        Text(language.text("browser.items_count", Int64(filteredEntries.count)))
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textMuted)
+                            .textCase(nil)
                     }
-                } header: {
-                    Text(language.text("browser.items_count", Int64(filteredEntries.count)))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .textCase(nil)
+                    .listRowBackground(AppTheme.cardBackground)
+                    .listRowSeparatorTint(AppTheme.cardBorder)
                 }
-            }
-            .listStyle(.insetGrouped)
-            .environment(\.defaultMinListRowHeight, AppTheme.fileRowHeight)
-            .scrollDismissesKeyboard(.interactively)
-            .overlay {
-                Group {
-                    switch overlayState {
-                    case .loading:
-                        ProgressView(language.text("browser.loading"))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    case .empty:
-                        fileEmptyView
-                    case .noResults:
-                        searchEmptyView
-                    case .none:
-                        EmptyView()
+                .obsidianGroupedList()
+                .environment(\.defaultMinListRowHeight, AppTheme.fileRowHeight)
+                .scrollDismissesKeyboard(.interactively)
+                .overlay {
+                    Group {
+                        switch overlayState {
+                        case .loading:
+                            ProgressView(language.text("browser.loading"))
+                                .tint(AppTheme.accent)
+                                .foregroundStyle(AppTheme.textMuted)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        case .empty:
+                            fileEmptyView
+                        case .noResults:
+                            searchEmptyView
+                        case .none:
+                            EmptyView()
+                        }
                     }
+                    .transition(.opacity)
+                    .animation(interfaceAnimation, value: overlayState)
                 }
-                .transition(.opacity)
-                .animation(interfaceAnimation, value: overlayState)
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
         .navigationTitle(currentPath == containerPath ? title : (currentPath as NSString).lastPathComponent)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: FileBrowserDestination.self) { destination in
@@ -264,11 +275,14 @@ struct FileBrowserView: View {
             ZStack {
                 if let activityText {
                     ZStack {
-                        Color.black.opacity(0.35)
+                        Color.black.opacity(0.45)
                             .ignoresSafeArea()
                         ProgressView(activityText)
-                            .padding()
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                            .tint(AppTheme.accent)
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 16)
+                            .obsidianCard(cornerRadius: 16, elevated: true, topAccent: AppTheme.accent)
                     }
                     .transition(.opacity)
                 }
@@ -515,30 +529,43 @@ struct FileBrowserView: View {
     }
 
     private var fileEmptyView: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "folder")
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(.secondary)
+        VStack(spacing: 12) {
+            AppRowIcon(
+                systemName: "folder",
+                tint: AppTheme.textMuted,
+                symbolSize: 22,
+                frameSize: 52
+            )
             Text(language.text("browser.empty_folder"))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(AppTheme.textMuted)
         }
+        .padding(24)
+        .frame(maxWidth: 320)
+        .obsidianCard(cornerRadius: 18, elevated: false)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
     }
 
     private var searchEmptyView: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(.secondary)
+        VStack(spacing: 12) {
+            AppRowIcon(
+                systemName: "magnifyingglass",
+                tint: AppTheme.textMuted,
+                symbolSize: 22,
+                frameSize: 52
+            )
             Text(language.text("browser.search_empty"))
-                .font(.subheadline.weight(.medium))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.textPrimary)
             Text(language.text("browser.search_empty_message"))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .multilineTextAlignment(.center)
         }
+        .padding(24)
+        .frame(maxWidth: 320)
+        .obsidianCard(cornerRadius: 18, elevated: false)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
     }
@@ -1496,9 +1523,9 @@ private struct FileEntryRow: View {
     }
 
     private var tint: Color {
-        if entry.isDirectory { return .blue }
+        if entry.isDirectory { return Color(red: 0.38, green: 0.67, blue: 0.98) }
         if ["jpg", "jpeg", "png", "gif", "heic", "webp"].contains(fileExtension) {
-            return .purple
+            return Color(red: 0.72, green: 0.56, blue: 0.98)
         }
         return AppTheme.accent
     }
@@ -1544,11 +1571,12 @@ private struct FileEntryRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(entry.name)
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     .truncationMode(.middle)
                 Text(detailText)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.textMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -1558,7 +1586,7 @@ private struct FileEntryRow: View {
             if let selectionState {
                 Image(systemName: selectionState ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: AppTheme.selectionIconSize, weight: .medium))
-                    .foregroundStyle(selectionState ? AppTheme.accent : Color.secondary)
+                    .foregroundStyle(selectionState ? AppTheme.accent : AppTheme.textMuted.opacity(0.6))
                     .accessibilityHidden(true)
             }
         }
@@ -1613,9 +1641,13 @@ private struct FileSelectionActionBar: View {
             action("browser.delete", systemImage: "trash", role: .destructive, action: onDelete)
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 7)
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
+        .padding(.vertical, 8)
+        .background(AppTheme.cardBackground.opacity(0.95))
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(AppTheme.cardBorder)
+                .frame(height: 1)
+        }
         .disabled(selectedCount == 0)
     }
 
@@ -1636,7 +1668,7 @@ private struct FileSelectionActionBar: View {
             .frame(maxWidth: .infinity, minHeight: 34)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(role == .destructive ? Color.red : AppTheme.accent)
+        .foregroundStyle(role == .destructive ? AppTheme.errRed : AppTheme.accent)
         .accessibilityLabel(language.text(key))
         .accessibilityValue(language.text("browser.selected_count", Int64(selectedCount)))
     }
@@ -1651,28 +1683,37 @@ private struct FilePasteBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: mode == .copy ? "doc.on.doc" : "folder")
-                .foregroundStyle(AppTheme.accent)
-                .frame(width: 28)
+            AppRowIcon(
+                systemName: mode == .copy ? "doc.on.doc" : "folder",
+                tint: AppTheme.accent,
+                symbolSize: 14,
+                frameSize: 34
+            )
             VStack(alignment: .leading, spacing: 2) {
                 Text(language.text(mode == .copy
                     ? "browser.copy_ready"
                     : "browser.move_ready"))
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
                 Text(language.text("browser.selected_count", Int64(itemCount)))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.textMuted)
             }
             Spacer(minLength: 8)
             Button(language.text("common.cancel"), action: onCancel)
                 .buttonStyle(.borderless)
+                .foregroundStyle(AppTheme.textMuted)
             Button(language.text("browser.paste"), action: onPaste)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(ObsidianPrimaryButtonStyle())
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
+        .padding(.vertical, 10)
+        .background(AppTheme.cardBackground.opacity(0.95))
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(AppTheme.cardBorder)
+                .frame(height: 1)
+        }
     }
 }
 
@@ -1701,27 +1742,40 @@ struct FileQuickLookView: View {
     @State private var previewFailed = false
 
     var body: some View {
-        Group {
-            if let previewURL {
-                FileQuickLookController(url: previewURL)
-                    .ignoresSafeArea(edges: .bottom)
-            } else if previewFailed {
-                VStack(spacing: 12) {
-                    Image(systemName: "doc.questionmark")
-                        .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                        .foregroundStyle(.secondary)
-                    Text(language.text("browser.preview_error"))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding()
-            } else {
-                ProgressView(language.text("browser.loading"))
+        ZStack {
+            ObsidianBackdrop()
+            Group {
+                if let previewURL {
+                    FileQuickLookController(url: previewURL)
+                        .ignoresSafeArea(edges: .bottom)
+                } else if previewFailed {
+                    VStack(spacing: 12) {
+                        AppRowIcon(
+                            systemName: "doc.questionmark",
+                            tint: AppTheme.warnAmber,
+                            symbolSize: 24,
+                            frameSize: 56
+                        )
+                        Text(language.text("browser.preview_error"))
+                            .font(.subheadline)
+                            .foregroundStyle(AppTheme.textMuted)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(24)
+                    .frame(maxWidth: 320)
+                    .obsidianCard(cornerRadius: 18, elevated: false)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding()
+                } else {
+                    ProgressView(language.text("browser.loading"))
+                        .tint(AppTheme.accent)
+                        .foregroundStyle(AppTheme.textMuted)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
         .navigationTitle(file.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

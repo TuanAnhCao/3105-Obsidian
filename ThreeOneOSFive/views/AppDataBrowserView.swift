@@ -106,6 +106,8 @@ struct AppDataBrowserView: View {
                 }
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
     }
 
     private func navigationPath(for tabID: UUID) -> Binding<[FileBrowserDestination]> {
@@ -116,24 +118,29 @@ struct AppDataBrowserView: View {
     }
 
     private var appList: some View {
-        VStack(spacing: 0) {
-            if horizontalSizeClass == .regular {
-                FilesTabStrip(session: $tabSession)
+        ZStack {
+            ObsidianBackdrop()
+            VStack(spacing: 0) {
+                if horizontalSizeClass == .regular {
+                    FilesTabStrip(session: $tabSession)
+                }
+                AppSearchField(
+                    text: $searchText,
+                    prompt: language.text("browser.search"),
+                    clearLabel: language.text("common.clear")
+                )
+                Rectangle()
+                    .fill(AppTheme.cardBorder.opacity(0.7))
+                    .frame(height: 1)
+                appRows
             }
-            AppSearchField(
-                text: $searchText,
-                prompt: language.text("browser.search"),
-                clearLabel: language.text("common.clear")
-            )
-            Divider()
-            appRows
         }
     }
 
     private var appRows: some View {
         List {
             if let workspaceURL {
-                Section(language.text("browser.workspace")) {
+                Section {
                     let workspaceDestination = FileBrowserDestination(
                         containerPath: workspaceURL.path,
                         startPath: workspaceURL.path,
@@ -141,14 +148,15 @@ struct AppDataBrowserView: View {
                         bundleID: nil
                     )
                     NavigationLink(value: workspaceDestination) {
-                        HStack(spacing: 10) {
-                            AppRowIcon(systemName: "folder.fill")
+                        HStack(spacing: 12) {
+                            AppRowIcon(systemName: "folder.fill", tint: AppTheme.accent)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("3105")
                                     .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(AppTheme.textPrimary)
                                 Text(language.text("browser.workspace_subtitle"))
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(AppTheme.textMuted)
                             }
                         }
                         .padding(.vertical, 2)
@@ -156,7 +164,12 @@ struct AppDataBrowserView: View {
                     .contextMenu {
                         openInNewTabButton(workspaceDestination)
                     }
+                } header: {
+                    Text(language.text("browser.workspace"))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
             }
             Section {
                 ForEach(filteredApps) { app in
@@ -188,11 +201,13 @@ struct AppDataBrowserView: View {
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .textCase(nil)
             }
+            .listRowBackground(AppTheme.cardBackground)
+            .listRowSeparatorTint(AppTheme.cardBorder)
         }
-        .listStyle(.insetGrouped)
+        .obsidianGroupedList()
         .environment(\.defaultMinListRowHeight, 48)
         .scrollDismissesKeyboard(.interactively)
         .overlay {
@@ -221,10 +236,11 @@ struct AppDataBrowserView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(app.displayName)
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 Text(app.bundleID)
                     .font(.caption2.monospaced())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.textMuted)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -232,9 +248,11 @@ struct AppDataBrowserView: View {
             Spacer()
 
             if !app.version.isEmpty {
-                Text(app.version)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                ObsidianBadge(
+                    text: app.version,
+                    foreground: AppTheme.textMuted,
+                    background: AppTheme.cardElevated
+                )
             }
         }
         .padding(.vertical, 2)
@@ -251,32 +269,44 @@ struct AppDataBrowserView: View {
 
     private var emptyView: some View {
         VStack(spacing: 16) {
-            Image(systemName: "folder.badge.questionmark")
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(.secondary)
+            AppRowIcon(
+                systemName: "folder.badge.questionmark",
+                tint: AppTheme.accent,
+                symbolSize: 24,
+                frameSize: 56
+            )
             Text(errorMessage ?? language.text("browser.empty"))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .multilineTextAlignment(.center)
-                .padding()
             Button(language.text("browser.retry")) { reload() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(ObsidianPrimaryButtonStyle())
         }
+        .padding(24)
+        .frame(maxWidth: 360)
+        .obsidianCard(cornerRadius: 18, elevated: false, topAccent: AppTheme.accent)
         .padding()
     }
 
     private var searchEmptyView: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: AppTheme.emptyIconSize, weight: .light))
-                .foregroundStyle(.secondary)
+        VStack(spacing: 12) {
+            AppRowIcon(
+                systemName: "magnifyingglass",
+                tint: AppTheme.textMuted,
+                symbolSize: 22,
+                frameSize: 52
+            )
             Text(language.text("browser.search_empty"))
-                .font(.subheadline.weight(.medium))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.textPrimary)
             Text(language.text("browser.search_apps_empty_message"))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.textMuted)
                 .multilineTextAlignment(.center)
         }
+        .padding(24)
+        .frame(maxWidth: 340)
+        .obsidianCard(cornerRadius: 18, elevated: false)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
     }
@@ -417,9 +447,17 @@ struct BrowserAppIcon: View {
                     .resizable()
                     .scaledToFill()
             } else {
-                Image(systemName: "app")
-                    .font(.system(size: AppTheme.rowIconSize, weight: .medium))
-                    .foregroundStyle(.secondary)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(AppTheme.cardElevated)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(AppTheme.cardBorder, lineWidth: 1)
+                        )
+                    Image(systemName: "app")
+                        .font(.system(size: AppTheme.rowIconSize, weight: .medium))
+                        .foregroundStyle(AppTheme.textMuted)
+                }
             }
         }
         .frame(width: AppTheme.appIconSize, height: AppTheme.appIconSize)

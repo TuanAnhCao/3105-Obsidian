@@ -4,6 +4,7 @@ import UIKit
 struct ContentView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var patchDraftCoordinator: PatchDraftCoordinator
     @EnvironmentObject private var patchStore: PatchProjectStore
     @EnvironmentObject private var repositoryStore: PackageRepositoryStore
@@ -12,6 +13,7 @@ struct ContentView: View {
     @State private var tabNavigation: AppTabNavigationState
     @State private var showSettings = false
     @State private var showLogs = false
+    @Namespace private var tabHighlightNamespace
 
     init() {
 #if targetEnvironment(simulator)
@@ -49,6 +51,7 @@ struct ContentView: View {
                 compactLayout
             }
         }
+        .preferredColorScheme(.dark)
         .tint(AppTheme.accent)
         .imageScale(.small)
         .onChange(of: patchDraftCoordinator.request?.id) { requestID in
@@ -73,13 +76,21 @@ struct ContentView: View {
         TabView(selection: tabSelection) {
             ForEach(featureVisibility.visibleSections) { section in
                 sectionContent(section)
-                    .tabItem {
-                        CompactTabLabel(
-                            title: language.text(section.titleKey),
-                            systemImage: section.systemImage
-                        )
-                    }
+                    .toolbar(.hidden, for: .tabBar)
                     .tag(section.rawValue)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ObsidianFloatingTabBar(
+                sections: featureVisibility.visibleSections,
+                selectedTab: tabNavigation.selectedTab,
+                namespace: tabHighlightNamespace,
+                language: language,
+                reduceMotion: reduceMotion
+            ) { section in
+                withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82)) {
+                    tabNavigation.select(section.rawValue)
+                }
             }
         }
     }
@@ -87,30 +98,60 @@ struct ContentView: View {
     private var regularLayout: some View {
         NavigationSplitView {
             List {
-                ForEach(featureVisibility.visibleSections) { section in
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            tabNavigation.select(section.rawValue)
+                Section {
+                    HStack(spacing: 12) {
+                        AppLogo(size: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("3105")
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text("Obsidian Workspace")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(AppTheme.textMuted)
                         }
-                    } label: {
-                        Label(language.text(section.titleKey), systemImage: section.systemImage)
-                            .fontWeight(section.rawValue == tabNavigation.selectedTab ? .semibold : .regular)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .listRowBackground(
-                        section.rawValue == tabNavigation.selectedTab
-                            ? AppTheme.accent.opacity(0.14)
-                            : Color.clear
-                    )
-                    .accessibilityAddTraits(
-                        section.rawValue == tabNavigation.selectedTab ? .isSelected : []
-                    )
+                    .padding(.vertical, 4)
+                    .listRowBackground(AppTheme.cardBackground)
+                }
+
+                Section {
+                    ForEach(featureVisibility.visibleSections) { section in
+                        let isSelected = section.rawValue == tabNavigation.selectedTab
+                        Button {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                                tabNavigation.select(section.rawValue)
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: section.systemImage)
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(isSelected ? AppTheme.accent : AppTheme.textMuted)
+                                    .frame(width: 24)
+                                Text(language.text(section.titleKey))
+                                    .font(.subheadline.weight(isSelected ? .bold : .medium))
+                                    .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textMuted)
+                                Spacer()
+                                if isSelected {
+                                    Circle()
+                                        .fill(AppTheme.accent)
+                                        .frame(width: 6, height: 6)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(isSelected ? AppTheme.accentDim.opacity(0.65) : AppTheme.cardBackground.opacity(0.6))
+                        )
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
                 }
             }
+            .obsidianGroupedList()
             .navigationTitle("3105")
-            .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 300)
+            .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
         } detail: {
             sectionContent(selectedVisibleSection)
                 .id(selectedVisibleSection.rawValue)
@@ -199,22 +240,78 @@ struct ContentView: View {
     }
 }
 
-private struct CompactTabLabel: View {
-    let title: String
-    let systemImage: String
+private struct ObsidianFloatingTabBar: View {
+    let sections: [AppSection]
+    let selectedTab: Int
+    let namespace: Namespace.ID
+    let language: AppLanguage
+    let reduceMotion: Bool
+    let onSelect: (AppSection) -> Void
 
-    @ViewBuilder
     var body: some View {
-        if let image = UIImage(
-            systemName: systemImage,
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
-        )?.withRenderingMode(.alwaysTemplate) {
-            Image(uiImage: image)
-        } else {
-            Image(systemName: systemImage)
-                .font(.system(size: 17, weight: .medium))
+        HStack(spacing: 4) {
+            ForEach(sections) { section in
+                let isSelected = section.rawValue == selectedTab
+                Button {
+                    onSelect(section)
+                } label: {
+                    VStack(spacing: 4) {
+                        ZStack {
+                            if isSelected {
+                                Capsule()
+                                    .fill(AppTheme.accentDim)
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(AppTheme.accent.opacity(0.55), lineWidth: 1)
+                                    )
+                                    .matchedGeometryEffect(id: "obsidian_tab_pill", in: namespace)
+                            }
+                            Image(systemName: section.systemImage)
+                                .font(.system(size: 16, weight: isSelected ? .bold : .medium))
+                                .foregroundStyle(isSelected ? AppTheme.accentBright : AppTheme.textMuted)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 32)
+
+                        Text(language.text(section.titleKey))
+                            .font(.system(size: 10, weight: isSelected ? .bold : .medium))
+                            .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textMuted)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(language.text(section.titleKey))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
         }
-        Text(title)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            ZStack {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(AppTheme.cardBackground.opacity(0.86))
+            }
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.14), AppTheme.cardBorder, AppTheme.accent.opacity(0.22)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        )
+        .shadow(color: Color.black.opacity(0.52), radius: 16, y: 6)
+        .padding(.horizontal, 14)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
     }
 }
 
