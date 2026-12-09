@@ -55,6 +55,14 @@ struct PatchHackView: View {
             ?? AOVPatchTarget.aovVN.bundleID
     }
 
+    private var heroBrandImage: UIImage? {
+        if let path = Bundle.main.path(forResource: "menu_icon", ofType: "jpg"),
+           let image = UIImage(contentsOfFile: path) {
+            return image
+        }
+        return UIImage(named: "menu_icon")
+    }
+
     private var statusBadgeText: String {
         if isWorking {
             return language.text("patch_hack.status_working")
@@ -252,8 +260,16 @@ struct PatchHackView: View {
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1.2)
                         )
-                    AppLogo(size: 46)
-                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    if let customIcon = heroBrandImage {
+                        Image(uiImage: customIcon)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    } else {
+                        AppLogo(size: 46)
+                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    }
                 }
                 .frame(width: 60, height: 60)
                 .shadow(color: PatchHackPalette.neon.opacity(0.28), radius: 14, y: 4)

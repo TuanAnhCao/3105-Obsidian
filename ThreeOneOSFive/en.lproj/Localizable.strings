@@ -668,7 +668,7 @@
 "wallpaper.package_details" = "Package Details";
 "wallpaper.package_files" = "%lld files";
 
-"patch_hack.title" = "Patch Hack";
+"patch_hack.title" = "Menu BIGCHANG";
 "patch_hack.subtitle" = "AOV IFix ESP Menu · Powered by 3105";
 "patch_hack.status_ready" = "Ready";
 "patch_hack.status_scanning" = "Scanning";

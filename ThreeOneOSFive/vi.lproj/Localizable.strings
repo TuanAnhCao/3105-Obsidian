@@ -668,7 +668,7 @@
 "wallpaper.package_details" = "Chi tiết gói";
 "wallpaper.package_files" = "%lld tệp";
 
-"patch_hack.title" = "Patch Hack";
+"patch_hack.title" = "Menu BIGCHANG";
 "patch_hack.subtitle" = "Menu AOV IFix ESP · Nền tảng 3105";
 "patch_hack.status_ready" = "Sẵn sàng";
 "patch_hack.status_scanning" = "Đang quét";

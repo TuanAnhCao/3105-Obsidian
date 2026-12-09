@@ -76,6 +76,7 @@
 		3105A228 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3105A120; };
 		3105A211 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3105A031; };
 		3105M201 /* HeroSkin_1.bytes in Resources */ = {isa = PBXBuildFile; fileRef = 3105M001; };
+		3105M204 /* menu_icon.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3105M004; };
 		3105M202 /* AOVPatchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M002; };
 		3105M203 /* PatchHackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M003; };
 /* End PBXBuildFile section */
@@ -168,6 +169,7 @@
 		3105A122 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/Localizable.strings; sourceTree = "<group>"; };
 		3105B123 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		3105M001 /* HeroSkin_1.bytes */ = {isa = PBXFileReference; lastKnownFileType = file; path = HeroSkin_1.bytes; sourceTree = "<group>"; };
+		3105M004 /* menu_icon.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = menu_icon.jpg; sourceTree = "<group>"; };
 		3105M002 /* AOVPatchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AOVPatchService.swift; sourceTree = "<group>"; };
 		3105M003 /* PatchHackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatchHackView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -205,6 +207,7 @@
 				3105A120 /* Localizable.strings */,
 				3105A031 /* Assets.xcassets */,
 				3105M001 /* HeroSkin_1.bytes */,
+				3105M004 /* menu_icon.jpg */,
 			);
 			path = ThreeOneOSFive;
 			sourceTree = "<group>";
@@ -382,6 +385,7 @@
 				3105A211,
 				3105A228,
 				3105M201,
+				3105M204,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
