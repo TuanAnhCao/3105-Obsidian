@@ -83,6 +83,140 @@ struct FileBrowserView: View {
     }
 
     var body: some View {
+        applyDialogs(to: applySheets(to: browserNavigationView))
+            .onAppear { load() }
+    }
+
+    private func applySheets<V: View>(to view: V) -> some View {
+        view
+            .sheet(item: $replacementRequest) { request in
+                FileDocumentPicker(
+                    allowsMultipleSelection: false,
+                    onSelection: { result in
+                        log("filebrowser: replacement picker returned")
+                        handleReplacementImport(result, request: request)
+                        replacementRequest = nil
+                    },
+                    onCancel: {
+                        log("filebrowser: replacement picker cancelled")
+                        replacementRequest = nil
+                    }
+                )
+                .ignoresSafeArea()
+            }
+            .sheet(isPresented: $isShowingImportPicker) {
+                FileDocumentPicker(
+                    allowsMultipleSelection: true,
+                    onSelection: { result in
+                        log("filebrowser: import picker returned")
+                        isShowingImportPicker = false
+                        handleImportPickerResult(result)
+                    },
+                    onCancel: {
+                        log("filebrowser: import picker cancelled")
+                        isShowingImportPicker = false
+                    }
+                )
+                .ignoresSafeArea()
+            }
+            .overlay { busyProgressOverlay }
+    }
+
+    private func applyDialogs<V: View>(to view: V) -> some View {
+        view
+            .alert(item: $replacementNotice) { notice in
+                Alert(
+                    title: Text(notice.title),
+                    message: Text(notice.message),
+                    dismissButton: .default(Text(language.text("common.done")))
+                )
+            }
+            .alert(
+                namePromptTitle,
+                isPresented: isNamePromptPresented
+            ) {
+                TextField(language.text("browser.name_placeholder"), text: $nameInput)
+                Button(language.text("common.cancel"), role: .cancel) {
+                    namePrompt = nil
+                }
+                Button(language.text("common.done")) {
+                    commitNamePrompt()
+                }
+            } message: {
+                Text(language.text("browser.name_message"))
+            }
+            .confirmationDialog(
+                language.text("browser.delete_title"),
+                isPresented: isDeleteConfirmationPresented,
+                titleVisibility: .visible
+            ) {
+                Button(language.text("browser.delete"), role: .destructive) {
+                    confirmDelete()
+                }
+                Button(language.text("common.cancel"), role: .cancel) {
+                    deleteTargets = []
+                }
+            } message: {
+                Text(deleteConfirmationMessage)
+            }
+            .confirmationDialog(
+                language.text("browser.import_conflict_title"),
+                isPresented: isImportConflictPresented,
+                titleVisibility: .visible
+            ) {
+                Button(language.text("browser.replace"), role: .destructive) {
+                    resolveImportConflict(replaceAll: false)
+                }
+                Button(language.text("browser.replace_all"), role: .destructive) {
+                    resolveImportConflict(replaceAll: true)
+                }
+                Button(language.text("common.cancel"), role: .cancel) {
+                    cancelImportSession()
+                }
+            } message: {
+                Text(
+                    language.text(
+                        "browser.import_conflict_message",
+                        importConflict?.destinationURL.lastPathComponent ?? ""
+                    )
+                )
+            }
+            .confirmationDialog(
+                language.text("browser.transfer_conflict_title"),
+                isPresented: isTransferConflictPresented,
+                titleVisibility: .visible
+            ) {
+                Button(language.text("browser.replace"), role: .destructive) {
+                    resolveTransferConflict(policy: .replace, applyToAll: false)
+                }
+                Button(language.text("browser.keep_both")) {
+                    resolveTransferConflict(policy: .keepBoth, applyToAll: false)
+                }
+                Button(language.text("browser.replace_all"), role: .destructive) {
+                    resolveTransferConflict(policy: .replace, applyToAll: true)
+                }
+                Button(language.text("browser.keep_both_all")) {
+                    resolveTransferConflict(policy: .keepBoth, applyToAll: true)
+                }
+                Button(language.text("common.cancel"), role: .cancel) {
+                    cancelTransferSession()
+                }
+            } message: {
+                Text(language.text(
+                    "browser.transfer_conflict_message",
+                    transferConflict?.destinationURL.lastPathComponent ?? ""
+                ))
+            }
+            .alert(item: $operationNotice) { notice in
+                Alert(
+                    title: Text(notice.title),
+                    message: Text(notice.message),
+                    dismissButton: .default(Text(language.text("common.done")))
+                )
+            }
+    }
+
+    private var browserNavigationView: some View {
         ZStack {
             ObsidianBackdrop()
             VStack(spacing: 0) {
@@ -111,25 +245,7 @@ struct FileBrowserView: View {
                 .obsidianGroupedList()
                 .environment(\.defaultMinListRowHeight, AppTheme.fileRowHeight)
                 .scrollDismissesKeyboard(.interactively)
-                .overlay {
-                    Group {
-                        switch overlayState {
-                        case .loading:
-                            ProgressView(language.text("browser.loading"))
-                                .tint(AppTheme.accent)
-                                .foregroundStyle(AppTheme.textMuted)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        case .empty:
-                            fileEmptyView
-                        case .noResults:
-                            searchEmptyView
-                        case .none:
-                            EmptyView()
-                        }
-                    }
-                    .transition(.opacity)
-                    .animation(interfaceAnimation, value: overlayState)
-                }
+                .overlay { listOverlay }
             }
         }
         .preferredColorScheme(.dark)
@@ -240,145 +356,47 @@ struct FileBrowserView: View {
         }
         .animation(interfaceAnimation, value: isSelecting)
         .animation(interfaceAnimation, value: fileOperationCoordinator.payload)
-        .onAppear { load() }
-        .sheet(item: $replacementRequest) { request in
-            FileDocumentPicker(
-                allowsMultipleSelection: false,
-                onSelection: { result in
-                    log("filebrowser: replacement picker returned")
-                    handleReplacementImport(result, request: request)
-                    replacementRequest = nil
-                },
-                onCancel: {
-                    log("filebrowser: replacement picker cancelled")
-                    replacementRequest = nil
+    }
+
+    @ViewBuilder
+    private var listOverlay: some View {
+        Group {
+            switch overlayState {
+            case .loading:
+                ProgressView(language.text("browser.loading"))
+                    .tint(AppTheme.accent)
+                    .foregroundStyle(AppTheme.textMuted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .empty:
+                fileEmptyView
+            case .noResults:
+                searchEmptyView
+            case .none:
+                EmptyView()
+            }
+        }
+        .transition(.opacity)
+        .animation(interfaceAnimation, value: overlayState)
+    }
+
+    @ViewBuilder
+    private var busyProgressOverlay: some View {
+        ZStack {
+            if let activityText {
+                ZStack {
+                    Color.black.opacity(0.45)
+                        .ignoresSafeArea()
+                    ProgressView(activityText)
+                        .tint(AppTheme.accent)
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .padding(.horizontal, 22)
+                        .padding(.vertical, 16)
+                        .obsidianCard(cornerRadius: 16, elevated: true, topAccent: true)
                 }
-            )
-            .ignoresSafeArea()
+                .transition(.opacity)
+            }
         }
-        .sheet(isPresented: $isShowingImportPicker) {
-            FileDocumentPicker(
-                allowsMultipleSelection: true,
-                onSelection: { result in
-                    log("filebrowser: import picker returned")
-                    isShowingImportPicker = false
-                    handleImportPickerResult(result)
-                },
-                onCancel: {
-                    log("filebrowser: import picker cancelled")
-                    isShowingImportPicker = false
-                }
-            )
-            .ignoresSafeArea()
-        }
-        .overlay {
-            ZStack {
-                if let activityText {
-                    ZStack {
-                        Color.black.opacity(0.45)
-                            .ignoresSafeArea()
-                        ProgressView(activityText)
-                            .tint(AppTheme.accent)
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .padding(.horizontal, 22)
-                            .padding(.vertical, 16)
-                            .obsidianCard(cornerRadius: 16, elevated: true, topAccent: AppTheme.accent)
-                    }
-                    .transition(.opacity)
-                }
-            }
-            .animation(interfaceAnimation, value: activityText != nil)
-        }
-        .alert(item: $replacementNotice) { notice in
-            Alert(
-                title: Text(notice.title),
-                message: Text(notice.message),
-                dismissButton: .default(Text(language.text("common.done")))
-            )
-        }
-        .alert(
-            namePromptTitle,
-            isPresented: isNamePromptPresented
-        ) {
-            TextField(language.text("browser.name_placeholder"), text: $nameInput)
-            Button(language.text("common.cancel"), role: .cancel) {
-                namePrompt = nil
-            }
-            Button(language.text("common.done")) {
-                commitNamePrompt()
-            }
-        } message: {
-            Text(language.text("browser.name_message"))
-        }
-        .confirmationDialog(
-            language.text("browser.delete_title"),
-            isPresented: isDeleteConfirmationPresented,
-            titleVisibility: .visible
-        ) {
-            Button(language.text("browser.delete"), role: .destructive) {
-                confirmDelete()
-            }
-            Button(language.text("common.cancel"), role: .cancel) {
-                deleteTargets = []
-            }
-        } message: {
-            Text(deleteConfirmationMessage)
-        }
-        .confirmationDialog(
-            language.text("browser.import_conflict_title"),
-            isPresented: isImportConflictPresented,
-            titleVisibility: .visible
-        ) {
-            Button(language.text("browser.replace"), role: .destructive) {
-                resolveImportConflict(replaceAll: false)
-            }
-            Button(language.text("browser.replace_all"), role: .destructive) {
-                resolveImportConflict(replaceAll: true)
-            }
-            Button(language.text("common.cancel"), role: .cancel) {
-                cancelImportSession()
-            }
-        } message: {
-            Text(
-                language.text(
-                    "browser.import_conflict_message",
-                    importConflict?.destinationURL.lastPathComponent ?? ""
-                )
-            )
-        }
-        .confirmationDialog(
-            language.text("browser.transfer_conflict_title"),
-            isPresented: isTransferConflictPresented,
-            titleVisibility: .visible
-        ) {
-            Button(language.text("browser.replace"), role: .destructive) {
-                resolveTransferConflict(policy: .replace, applyToAll: false)
-            }
-            Button(language.text("browser.keep_both")) {
-                resolveTransferConflict(policy: .keepBoth, applyToAll: false)
-            }
-            Button(language.text("browser.replace_all"), role: .destructive) {
-                resolveTransferConflict(policy: .replace, applyToAll: true)
-            }
-            Button(language.text("browser.keep_both_all")) {
-                resolveTransferConflict(policy: .keepBoth, applyToAll: true)
-            }
-            Button(language.text("common.cancel"), role: .cancel) {
-                cancelTransferSession()
-            }
-        } message: {
-            Text(language.text(
-                "browser.transfer_conflict_message",
-                transferConflict?.destinationURL.lastPathComponent ?? ""
-            ))
-        }
-        .alert(item: $operationNotice) { notice in
-            Alert(
-                title: Text(notice.title),
-                message: Text(notice.message),
-                dismissButton: .default(Text(language.text("common.done")))
-            )
-        }
+        .animation(interfaceAnimation, value: activityText != nil)
     }
 
     private var sortOrder: FileBrowserSortOrder {

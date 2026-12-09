@@ -312,7 +312,7 @@ struct OnboardingView: View {
                 installBullet(icon: "exclamationmark.triangle.fill", text: language.text("onboarding.install_jailbreak"), color: AppTheme.warnAmber)
             }
             .padding(16)
-            .obsidianCard(cornerRadius: 16, elevated: false, topAccent: AppTheme.warnAmber)
+            .obsidianCard(cornerRadius: 16, elevated: false, topAccent: true, accentColor: AppTheme.warnAmber)
 
             Text(language.text("onboarding.install_footer"))
                 .font(.caption)

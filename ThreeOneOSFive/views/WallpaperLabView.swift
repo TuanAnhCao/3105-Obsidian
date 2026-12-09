@@ -246,7 +246,7 @@ struct WallpaperLabView: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 18)
-                .obsidianCard(cornerRadius: 16, elevated: true, topAccent: AppTheme.accent)
+                .obsidianCard(cornerRadius: 16, elevated: true, topAccent: true)
             }
         }
     }
@@ -575,7 +575,7 @@ struct InstalledWallpaperPackageDetailView: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 18)
-                .obsidianCard(cornerRadius: 16, elevated: true, topAccent: AppTheme.accent)
+                .obsidianCard(cornerRadius: 16, elevated: true, topAccent: true)
             }
         }
     }
@@ -813,7 +813,7 @@ struct WallpaperResetSettingsView: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 18)
-                .obsidianCard(cornerRadius: 16, elevated: true, topAccent: AppTheme.accent)
+                .obsidianCard(cornerRadius: 16, elevated: true, topAccent: true)
             }
         }
     }

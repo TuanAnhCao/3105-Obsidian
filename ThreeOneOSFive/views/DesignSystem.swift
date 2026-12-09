@@ -130,6 +130,7 @@ struct ObsidianCardModifier: ViewModifier {
     var cornerRadius: CGFloat = AppTheme.contentCardCornerRadius
     var elevated: Bool = false
     var topAccent: Bool = false
+    var accentColor: Color = AppTheme.accent
 
     func body(content: Content) -> some View {
         content
@@ -140,7 +141,7 @@ struct ObsidianCardModifier: ViewModifier {
 
                     if topAccent {
                         LinearGradient(
-                            colors: [AppTheme.accentBright, AppTheme.accent, AppTheme.accent.opacity(0.35)],
+                            colors: [accentColor.opacity(0.95), accentColor, accentColor.opacity(0.35)],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
@@ -167,13 +168,15 @@ extension View {
     func obsidianCard(
         cornerRadius: CGFloat = AppTheme.contentCardCornerRadius,
         elevated: Bool = false,
-        topAccent: Bool = false
+        topAccent: Bool = false,
+        accentColor: Color = AppTheme.accent
     ) -> some View {
         modifier(
             ObsidianCardModifier(
                 cornerRadius: cornerRadius,
                 elevated: elevated,
-                topAccent: topAccent
+                topAccent: topAccent,
+                accentColor: accentColor
             )
         )
     }
@@ -221,17 +224,13 @@ struct ObsidianPrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .background(
-                Group {
-                    if isEnabled {
-                        AppTheme.accentGradient
-                    } else {
-                        LinearGradient(
-                            colors: [AppTheme.cardElevated, AppTheme.cardElevated],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    }
-                },
+                LinearGradient(
+                    colors: isEnabled
+                        ? [AppTheme.accentBright, AppTheme.accent, AppTheme.accent.opacity(0.88)]
+                        : [AppTheme.cardElevated, AppTheme.cardElevated],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
                 in: RoundedRectangle(cornerRadius: 12, style: .continuous)
             )
             .overlay(

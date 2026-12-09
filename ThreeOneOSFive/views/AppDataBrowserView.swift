@@ -284,7 +284,7 @@ struct AppDataBrowserView: View {
         }
         .padding(24)
         .frame(maxWidth: 360)
-        .obsidianCard(cornerRadius: 18, elevated: false, topAccent: AppTheme.accent)
+        .obsidianCard(cornerRadius: 18, elevated: false, topAccent: true)
         .padding()
     }
 

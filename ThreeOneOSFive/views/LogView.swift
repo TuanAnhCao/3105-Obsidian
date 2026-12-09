@@ -42,7 +42,7 @@ struct LogView: View {
                     }
                     .padding(28)
                     .frame(maxWidth: 400)
-                    .obsidianCard(cornerRadius: 20, elevated: false, topAccent: AppTheme.accent)
+                    .obsidianCard(cornerRadius: 20, elevated: false, topAccent: true)
                     .padding(24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
