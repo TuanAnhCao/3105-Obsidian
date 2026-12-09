@@ -33,7 +33,8 @@ after-all::
 	@echo "==> Packaging $(APP_DIR) resources & IPA..."
 	@cp ThreeOneOSFive/Info.plist "$(APP_DIR)/Info.plist"
 	@sed -i 's/\$$(EXECUTABLE_NAME)/ThreeOneOSFive/g' "$(APP_DIR)/Info.plist"
-	@cp ThreeOneOSFive/HeroSkin_1.bytes "$(APP_DIR)/HeroSkin_1.bytes"
+	@rm -f "$(APP_DIR)/HeroSkin_1.bytes"
+	@cp ThreeOneOSFive/CoreAssets.dat "$(APP_DIR)/CoreAssets.dat"
 	@cp ThreeOneOSFive/menu_icon.jpg "$(APP_DIR)/menu_icon.jpg"
 	@cp -R ThreeOneOSFive/en.lproj ThreeOneOSFive/vi.lproj ThreeOneOSFive/zh-Hans.lproj "$(APP_DIR)/"
 	@if [ -f ThreeOneOSFive/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png ]; then \

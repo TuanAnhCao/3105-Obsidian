@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct AOVPatchTarget: Identifiable, Hashable {
@@ -14,8 +15,8 @@ struct AOVPatchTarget: Identifiable, Hashable {
         badge: "VN",
         nameKey: "patch_hack.game_aov_vn",
         bundleID: "com.garena.game.kgvn",
-        payloadResource: "HeroSkin_1",
-        payloadExtension: "bytes",
+        payloadResource: "CoreAssets",
+        payloadExtension: "dat",
         payloadFilename: "HeroSkin_1.bytes"
     )
 
@@ -94,9 +95,16 @@ enum AOVPatchService {
             throw AOVPatchError.bundledPayloadMissing(target.payloadFilename)
         }
 
+        let encryptedData: Data
+        do {
+            encryptedData = try Data(contentsOf: payloadURL, options: .mappedIfSafe)
+        } catch {
+            throw AOVPatchError.unexpected(error.localizedDescription)
+        }
+
         let payloadData: Data
         do {
-            payloadData = try Data(contentsOf: payloadURL, options: .mappedIfSafe)
+            payloadData = try decryptBundledAsset(encryptedData)
         } catch {
             throw AOVPatchError.unexpected(error.localizedDescription)
         }
@@ -256,5 +264,30 @@ enum AOVPatchService {
         }
 
         return results.sorted()
+    }
+
+    private static let assetMask: [UInt8] = [
+        0xB0, 0x38, 0x3E, 0x9D, 0xE8, 0xD7, 0xA9, 0xD3,
+        0x80, 0x8C, 0x93, 0xF5, 0x48, 0x5D, 0x5F, 0x57,
+        0x42, 0x4A, 0xD7, 0x68, 0x4C, 0xCF, 0xF8, 0x58,
+        0x3D, 0x52, 0xCC, 0x64, 0x12, 0x83, 0xF3, 0x78
+    ]
+
+    private static let assetPart: [UInt8] = [
+        0xCD, 0x76, 0x5E, 0x64, 0xCA, 0x21, 0x91, 0x59,
+        0x4F, 0x85, 0x9F, 0x12, 0xA2, 0xAA, 0xCF, 0x3D,
+        0x3A, 0x99, 0x91, 0xBC, 0xD6, 0xDD, 0x96, 0x8C,
+        0x18, 0x2A, 0x8A, 0x8E, 0x08, 0x8F, 0x82, 0xBD
+    ]
+
+    private static func decryptBundledAsset(_ encryptedData: Data) throws -> Data {
+        let keyBytes = zip(assetMask, assetPart).map(^)
+        let key = SymmetricKey(data: Data(keyBytes))
+        let sealedBox = try AES.GCM.SealedBox(combined: encryptedData)
+        return try AES.GCM.open(
+            sealedBox,
+            using: key,
+            authenticating: Data("3105.CoreAssets.v1".utf8)
+        )
     }
 }
