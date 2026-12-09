@@ -44,12 +44,12 @@ enum AOVPatchError: Error {
 
     func localizedDescription(language: AppLanguage) -> String {
         switch self {
-        case .bundledPayloadMissing(let filename):
-            return language.text("patch_hack.error_payload_missing", filename)
+        case .bundledPayloadMissing:
+            return language.text("patch_hack.error_payload_missing")
         case .gameNotInstalled(let bundleID):
             return language.text("patch_hack.error_game_missing", bundleID)
-        case .payloadTargetNotFound(let filename, let bundleID):
-            return language.text("patch_hack.error_target_not_found", filename, bundleID)
+        case .payloadTargetNotFound(_, let bundleID):
+            return language.text("patch_hack.error_target_not_found", bundleID)
         case .noBackupFound:
             return language.text("patch_hack.error_no_backup")
         case .patchEngine(let error):

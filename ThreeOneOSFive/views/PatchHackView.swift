@@ -33,6 +33,7 @@ struct PatchHackView: View {
     )
     @State private var isScanning = false
     @State private var isWorking = false
+    @State private var overlay: PatchHackOverlay?
     @State private var notice: PatchHackNotice?
 
     let onOpenFiles: () -> Void
@@ -114,6 +115,13 @@ struct PatchHackView: View {
                 }
             }
         }
+        .overlay {
+            if let overlay {
+                overlayModal(overlay)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: overlay)
         .preferredColorScheme(.dark)
         .tint(PatchHackPalette.neon)
         .onAppear {
@@ -454,15 +462,7 @@ struct PatchHackView: View {
                         Text(language.text("patch_hack.target_applied"))
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(PatchHackPalette.neon)
-                    } else if inspection.isInstalled && !inspection.matchedPaths.isEmpty {
-                        Text(language.text("patch_hack.target_detected_files", Int64(inspection.matchedPaths.count)))
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(PatchHackPalette.neon.opacity(0.9))
-                    } else if inspection.isInstalled {
-                        Text(language.text("patch_hack.target_ready_scan"))
-                            .font(.caption2)
-                            .foregroundStyle(PatchHackPalette.textMuted)
-                    } else {
+                    } else if !inspection.isInstalled && !isScanning {
                         Text(language.text("patch_hack.target_not_detected"))
                             .font(.caption2)
                             .foregroundStyle(PatchHackPalette.warnAmber)
@@ -622,9 +622,178 @@ struct PatchHackView: View {
         }
     }
 
+    @ViewBuilder
+    private func overlayModal(_ state: PatchHackOverlay) -> some View {
+        ZStack {
+            Color.black.opacity(0.72)
+                .ignoresSafeArea()
+
+            VStack(spacing: 18) {
+                switch state {
+                case .loading(let message):
+                    ZStack {
+                        Circle()
+                            .fill(PatchHackPalette.neonDim)
+                            .frame(width: 68, height: 68)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1.2)
+                            )
+                        ProgressView()
+                            .tint(PatchHackPalette.neonBright)
+                            .scaleEffect(1.35)
+                    }
+
+                    VStack(spacing: 6) {
+                        Text(message)
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(PatchHackPalette.textPrimary)
+                            .multilineTextAlignment(.center)
+                        Text(language.text("patch_hack.loading_hint"))
+                            .font(.caption)
+                            .foregroundStyle(PatchHackPalette.textMuted)
+                            .multilineTextAlignment(.center)
+                    }
+
+                case .patchSuccess:
+                    ZStack {
+                        Circle()
+                            .fill(PatchHackPalette.neonDim)
+                            .frame(width: 68, height: 68)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(PatchHackPalette.neon.opacity(0.65), lineWidth: 1.5)
+                            )
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.system(size: 32, weight: .bold))
+                            .foregroundStyle(PatchHackPalette.neonBright)
+                    }
+                    .shadow(color: PatchHackPalette.neon.opacity(0.35), radius: 16, y: 4)
+
+                    VStack(spacing: 6) {
+                        Text(language.text("patch_hack.apply_success_title"))
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(PatchHackPalette.textPrimary)
+                            .multilineTextAlignment(.center)
+                        Text(language.text("patch_hack.apply_success_message"))
+                            .font(.subheadline)
+                            .foregroundStyle(PatchHackPalette.textMuted)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    VStack(spacing: 10) {
+                        Button {
+                            overlay = nil
+                            _ = openApplicationForBundleID(AOVPatchTarget.aovVN.bundleID)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "gamecontroller.fill")
+                                    .font(.body.weight(.bold))
+                                Text(language.text("patch_hack.open_game"))
+                                    .font(.headline.weight(.bold))
+                            }
+                            .foregroundStyle(Color(red: 0.015, green: 0.08, blue: 0.04))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .background(
+                                LinearGradient(
+                                    colors: [PatchHackPalette.neonBright, PatchHackPalette.neon],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                ),
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            )
+                            .shadow(color: PatchHackPalette.neon.opacity(0.32), radius: 12, y: 4)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            overlay = nil
+                        } label: {
+                            Text(language.text("common.done"))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(PatchHackPalette.textMuted)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 40)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(PatchHackPalette.cardInner)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .strokeBorder(PatchHackPalette.cardBorder, lineWidth: 1)
+                                        )
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                case .restoreSuccess:
+                    ZStack {
+                        Circle()
+                            .fill(PatchHackPalette.neonDim)
+                            .frame(width: 68, height: 68)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(PatchHackPalette.neon.opacity(0.65), lineWidth: 1.5)
+                            )
+                        Image(systemName: "arrow.uturn.backward.circle.fill")
+                            .font(.system(size: 32, weight: .bold))
+                            .foregroundStyle(PatchHackPalette.neonBright)
+                    }
+                    .shadow(color: PatchHackPalette.neon.opacity(0.28), radius: 14, y: 4)
+
+                    VStack(spacing: 6) {
+                        Text(language.text("patch_hack.restore_success_title"))
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(PatchHackPalette.textPrimary)
+                            .multilineTextAlignment(.center)
+                        Text(language.text("patch_hack.restore_success_message"))
+                            .font(.subheadline)
+                            .foregroundStyle(PatchHackPalette.textMuted)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Button {
+                        overlay = nil
+                    } label: {
+                        Text(language.text("common.done"))
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(Color(red: 0.015, green: 0.08, blue: 0.04))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
+                            .background(
+                                LinearGradient(
+                                    colors: [PatchHackPalette.neonBright, PatchHackPalette.neon],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                ),
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(22)
+            .frame(maxWidth: 340)
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(PatchHackPalette.card)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1.2)
+                    )
+            )
+            .shadow(color: Color.black.opacity(0.55), radius: 24, y: 10)
+            .padding(.horizontal, 24)
+        }
+    }
+
     private func applySelectedPatch() {
         guard !isWorking, selectedTargetIDs.contains(AOVPatchTarget.aovVN.id) else { return }
         isWorking = true
+        overlay = .loading(language.text("patch_hack.loading_patch"))
         DispatchQueue.global(qos: .userInitiated).async {
             let outcome: Result<AOVPatchOutcome, Error> = Result {
                 try AOVPatchService.apply()
@@ -634,20 +803,16 @@ struct PatchHackView: View {
                 isWorking = false
                 inspection = updatedInspection
                 switch outcome {
-                case .success(let applied):
-                    notice = PatchHackNotice(
-                        title: language.text("patch_hack.apply_success_title"),
-                        message: language.text(
-                            "patch_hack.apply_success_message",
-                            applied.patchedPaths.joined(separator: "\n")
-                        )
-                    )
+                case .success:
+                    overlay = .patchSuccess
                 case .failure(let error as AOVPatchError):
+                    overlay = nil
                     notice = PatchHackNotice(
                         title: language.text("patch_hack.apply_failed_title"),
                         message: error.localizedDescription(language: language)
                     )
                 case .failure(let error):
+                    overlay = nil
                     notice = PatchHackNotice(
                         title: language.text("patch_hack.apply_failed_title"),
                         message: error.localizedDescription
@@ -660,6 +825,7 @@ struct PatchHackView: View {
     private func restoreOriginalFiles() {
         guard !isWorking else { return }
         isWorking = true
+        overlay = .loading(language.text("patch_hack.loading_restore"))
         DispatchQueue.global(qos: .userInitiated).async {
             let outcome: Result<Void, Error> = Result {
                 try AOVPatchService.restore()
@@ -670,16 +836,15 @@ struct PatchHackView: View {
                 inspection = updatedInspection
                 switch outcome {
                 case .success:
-                    notice = PatchHackNotice(
-                        title: language.text("patch_hack.restore_success_title"),
-                        message: language.text("patch_hack.restore_success_message")
-                    )
+                    overlay = .restoreSuccess
                 case .failure(let error as AOVPatchError):
+                    overlay = nil
                     notice = PatchHackNotice(
                         title: language.text("patch_hack.restore_failed_title"),
                         message: error.localizedDescription(language: language)
                     )
                 case .failure(let error):
+                    overlay = nil
                     notice = PatchHackNotice(
                         title: language.text("patch_hack.restore_failed_title"),
                         message: error.localizedDescription
@@ -688,6 +853,12 @@ struct PatchHackView: View {
             }
         }
     }
+}
+
+private enum PatchHackOverlay: Equatable {
+    case loading(String)
+    case patchSuccess
+    case restoreSuccess
 }
 
 private struct PatchHackNotice: Identifiable {
