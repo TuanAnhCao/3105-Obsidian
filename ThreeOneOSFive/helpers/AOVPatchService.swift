@@ -34,6 +34,25 @@ struct AOVPatchOutcome: Equatable {
     let patchedPaths: [String]
 }
 
+struct AOVOnlineUpdateStatus: Equatable {
+    enum Source: Equatable {
+        case bundled
+        case cachedOnline
+    }
+
+    let source: Source
+    let versionLabel: String
+    let updatedAt: Date?
+    let lastCheckedAt: Date?
+}
+
+enum AOVOnlineSyncResult: Equatable {
+    case upToDate(AOVOnlineUpdateStatus)
+    case updated(AOVOnlineUpdateStatus)
+    case disabled(AOVOnlineUpdateStatus)
+    case failed(String, fallback: AOVOnlineUpdateStatus)
+}
+
 enum AOVPatchError: Error {
     case bundledPayloadMissing(String)
     case gameNotInstalled(String)
@@ -62,7 +81,77 @@ enum AOVPatchError: Error {
 
 enum AOVPatchService {
     static let projectID = UUID(uuidString: "A0F1F1C5-3105-4A07-9C2E-000000000001")!
+    static let onlineUpdateEnabledKey = "aov_patch.online_update_enabled.v1"
     private static let maximumSearchDepth = 10
+
+    private static let onlineCommitsURL = URL(
+        string: "https://api.github.com/repos/TuanAnhCao/3105-Obsidian/commits?path=ThreeOneOSFive/CoreAssets.dat&per_page=1"
+    )!
+    private static let onlineRawBaseURLString =
+        "https://raw.githubusercontent.com/TuanAnhCao/3105-Obsidian/main/ThreeOneOSFive/CoreAssets.dat"
+
+    private static let cachedCommitKey = "aov_patch.online.commit_sha.v1"
+    private static let cachedETagKey = "aov_patch.online.etag.v1"
+    private static let cachedPlainSHAKey = "aov_patch.online.plain_sha256.v1"
+    private static let bundledPlainSHAKey = "aov_patch.online.bundled_sha256.v1"
+    private static let cachedUpdatedAtKey = "aov_patch.online.updated_at.v1"
+    private static let lastCheckedAtKey = "aov_patch.online.last_checked_at.v1"
+
+    static var isOnlineUpdateEnabled: Bool {
+        if UserDefaults.standard.object(forKey: onlineUpdateEnabledKey) == nil {
+            return true
+        }
+        return UserDefaults.standard.bool(forKey: onlineUpdateEnabledKey)
+    }
+
+    static func currentPayloadStatus(target: AOVPatchTarget = .aovVN) -> AOVOnlineUpdateStatus {
+        reconcileBundledCacheIfNeeded(target: target)
+        let defaults = UserDefaults.standard
+        let lastChecked = defaults.object(forKey: lastCheckedAtKey) as? Date
+
+        if isOnlineUpdateEnabled,
+           let cachedURL = cachedOnlineAssetURL(target: target),
+           FileManager.default.fileExists(atPath: cachedURL.path),
+           let cachedSHA = defaults.string(forKey: cachedPlainSHAKey),
+           !cachedSHA.isEmpty {
+            let commitShort = defaults.string(forKey: cachedCommitKey).map { String($0.prefix(7)) }
+            let label = commitShort ?? String(cachedSHA.prefix(8))
+            let updatedAt = defaults.object(forKey: cachedUpdatedAtKey) as? Date
+            return AOVOnlineUpdateStatus(
+                source: .cachedOnline,
+                versionLabel: label,
+                updatedAt: updatedAt,
+                lastCheckedAt: lastChecked
+            )
+        }
+
+        let bundledLabel = (try? bundledPlainSHA256(target: target)).map { String($0.prefix(8)) } ?? "local"
+        return AOVOnlineUpdateStatus(
+            source: .bundled,
+            versionLabel: bundledLabel,
+            updatedAt: nil,
+            lastCheckedAt: lastChecked
+        )
+    }
+
+    static func clearOnlineCache(target: AOVPatchTarget = .aovVN) {
+        if let url = cachedOnlineAssetURL(target: target) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: cachedCommitKey)
+        defaults.removeObject(forKey: cachedETagKey)
+        defaults.removeObject(forKey: cachedPlainSHAKey)
+        defaults.removeObject(forKey: cachedUpdatedAtKey)
+    }
+
+    static func syncOnlinePayload(
+        target: AOVPatchTarget = .aovVN,
+        force: Bool = false,
+        timeout: TimeInterval = 5.0
+    ) async -> AOVOnlineSyncResult {
+        await OnlineSyncCoordinator.shared.run(target: target, force: force, timeout: timeout)
+    }
 
     static func inspect(target: AOVPatchTarget = .aovVN) -> AOVTargetInspection {
 #if targetEnvironment(simulator)
@@ -88,24 +177,19 @@ enum AOVPatchService {
     }
 
     static func apply(target: AOVPatchTarget = .aovVN) throws -> AOVPatchOutcome {
-        guard let payloadURL = Bundle.main.url(
-            forResource: target.payloadResource,
-            withExtension: target.payloadExtension
-        ) else {
-            throw AOVPatchError.bundledPayloadMissing(target.payloadFilename)
-        }
-
-        let encryptedData: Data
-        do {
-            encryptedData = try Data(contentsOf: payloadURL, options: .mappedIfSafe)
-        } catch {
-            throw AOVPatchError.unexpected(error.localizedDescription)
-        }
+        let loaded = try loadActiveEncryptedPayload(target: target)
+        let encryptedData = loaded.encryptedData
+        let payloadSourceLabel = loaded.status.source == .cachedOnline
+            ? "online(\(loaded.status.versionLabel))"
+            : "bundled(\(loaded.status.versionLabel))"
 
         let payloadData: Data
         do {
             payloadData = try decryptBundledAsset(encryptedData)
         } catch {
+            if loaded.status.source == .cachedOnline {
+                clearOnlineCache(target: target)
+            }
             throw AOVPatchError.unexpected(error.localizedDescription)
         }
 
@@ -156,7 +240,7 @@ enum AOVPatchService {
 
         do {
             _ = try DevicePatchService.apply(project: project)
-            log("aov-patch: applied \(target.payloadFilename) (\(payloadData.count) bytes) -> \(matchedPaths.joined(separator: ", "))")
+            log("aov-patch: applied \(target.payloadFilename) [\(payloadSourceLabel)] (\(payloadData.count) bytes) -> \(matchedPaths.joined(separator: ", "))")
             return AOVPatchOutcome(targetBundleID: target.bundleID, patchedPaths: matchedPaths)
         } catch let error as PatchPackageError {
             log("aov-patch: apply failed (\(error))")
@@ -289,5 +373,236 @@ enum AOVPatchService {
             using: key,
             authenticating: Data("3105.CoreAssets.v1".utf8)
         )
+    }
+
+    private static func bundledAssetURL(target: AOVPatchTarget) -> URL? {
+        Bundle.main.url(forResource: target.payloadResource, withExtension: target.payloadExtension)
+    }
+
+    private static func cachedOnlineAssetURL(target: AOVPatchTarget) -> URL? {
+        guard let appSupport = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first else {
+            return nil
+        }
+        return appSupport
+            .appendingPathComponent("3105", isDirectory: true)
+            .appendingPathComponent("OnlinePayload", isDirectory: true)
+            .appendingPathComponent("\(target.payloadResource).dat", isDirectory: false)
+    }
+
+    private static func bundledPlainSHA256(target: AOVPatchTarget) throws -> String {
+        guard let url = bundledAssetURL(target: target) else {
+            throw AOVPatchError.bundledPayloadMissing(target.payloadFilename)
+        }
+        let enc = try Data(contentsOf: url, options: .mappedIfSafe)
+        let plain = try decryptBundledAsset(enc)
+        return sha256Hex(plain)
+    }
+
+    private static func reconcileBundledCacheIfNeeded(target: AOVPatchTarget) {
+        guard let currentBundledSHA = try? bundledPlainSHA256(target: target) else { return }
+        let defaults = UserDefaults.standard
+        let recorded = defaults.string(forKey: bundledPlainSHAKey)
+        if recorded != currentBundledSHA {
+            if recorded != nil {
+                clearOnlineCache(target: target)
+                log("aov-patch: detected updated bundled IPA payload, cleared older online cache")
+            }
+            defaults.set(currentBundledSHA, forKey: bundledPlainSHAKey)
+        }
+    }
+
+    private static func loadActiveEncryptedPayload(
+        target: AOVPatchTarget
+    ) throws -> (encryptedData: Data, status: AOVOnlineUpdateStatus) {
+        let status = currentPayloadStatus(target: target)
+        if status.source == .cachedOnline,
+           let cachedURL = cachedOnlineAssetURL(target: target),
+           let cachedData = try? Data(contentsOf: cachedURL, options: .mappedIfSafe),
+           (try? decryptBundledAsset(cachedData)) != nil {
+            return (cachedData, status)
+        }
+        if status.source == .cachedOnline {
+            clearOnlineCache(target: target)
+        }
+        guard let payloadURL = bundledAssetURL(target: target) else {
+            throw AOVPatchError.bundledPayloadMissing(target.payloadFilename)
+        }
+        do {
+            let bundledData = try Data(contentsOf: payloadURL, options: .mappedIfSafe)
+            return (bundledData, currentPayloadStatus(target: target))
+        } catch {
+            throw AOVPatchError.unexpected(error.localizedDescription)
+        }
+    }
+
+    private static func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private struct GitHubCommitEntry: Decodable {
+        struct CommitBody: Decodable {
+            struct Committer: Decodable {
+                let date: String?
+            }
+            let committer: Committer?
+        }
+        let sha: String
+        let commit: CommitBody?
+    }
+
+    fileprivate static func performOnlineSync(
+        target: AOVPatchTarget,
+        force: Bool,
+        timeout: TimeInterval
+    ) async -> AOVOnlineSyncResult {
+        reconcileBundledCacheIfNeeded(target: target)
+        let current = currentPayloadStatus(target: target)
+        if !force && !isOnlineUpdateEnabled {
+            return .disabled(current)
+        }
+
+        let defaults = UserDefaults.standard
+        let bundledSHA = (try? bundledPlainSHA256(target: target)) ?? ""
+
+        // Step 1: Query latest commit touching ThreeOneOSFive/CoreAssets.dat (avoids Fastly CDN 5m lag)
+        var commitInfo: (sha: String, date: Date?)?
+        do {
+            var metaReq = URLRequest(
+                url: onlineCommitsURL,
+                cachePolicy: .reloadIgnoringLocalCacheData,
+                timeoutInterval: min(timeout, 5.0)
+            )
+            metaReq.setValue("3105-Obsidian", forHTTPHeaderField: "User-Agent")
+            metaReq.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            let (metaData, metaResp) = try await URLSession.shared.data(for: metaReq)
+            if let http = metaResp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+               let entries = try? JSONDecoder().decode([GitHubCommitEntry].self, from: metaData),
+               let latest = entries.first,
+               !latest.sha.isEmpty {
+                let parsedDate = latest.commit?.committer?.date.flatMap {
+                    ISO8601DateFormatter().date(from: $0)
+                }
+                commitInfo = (latest.sha, parsedDate)
+            }
+        } catch {
+            // Fall through to direct raw ETag check
+        }
+
+        if let commitInfo,
+           let recordedCommit = defaults.string(forKey: cachedCommitKey),
+           recordedCommit == commitInfo.sha {
+            let hasValidCache = current.source == .cachedOnline || !bundledSHA.isEmpty
+            if hasValidCache {
+                defaults.set(Date(), forKey: lastCheckedAtKey)
+                return .upToDate(currentPayloadStatus(target: target))
+            }
+        }
+
+        // Step 2: Download CoreAssets.dat (commit-pinned if commitInfo known, else main + ETag/cache-buster)
+        let downloadURL: URL
+        if let commitInfo {
+            downloadURL = URL(
+                string: "https://raw.githubusercontent.com/TuanAnhCao/3105-Obsidian/\(commitInfo.sha)/ThreeOneOSFive/CoreAssets.dat"
+            ) ?? URL(string: onlineRawBaseURLString)!
+        } else if force {
+            let ts = Int(Date().timeIntervalSince1970)
+            downloadURL = URL(string: "\(onlineRawBaseURLString)?cb=\(ts)")!
+        } else {
+            downloadURL = URL(string: onlineRawBaseURLString)!
+        }
+
+        var dlReq = URLRequest(
+            url: downloadURL,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: max(timeout, 12.0)
+        )
+        dlReq.setValue("3105-Obsidian", forHTTPHeaderField: "User-Agent")
+        if commitInfo == nil && !force, let etag = defaults.string(forKey: cachedETagKey) {
+            dlReq.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        }
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: dlReq)
+            guard let http = response as? HTTPURLResponse else {
+                return .failed("Invalid HTTP response", fallback: current)
+            }
+            if http.statusCode == 304 {
+                defaults.set(Date(), forKey: lastCheckedAtKey)
+                return .upToDate(currentPayloadStatus(target: target))
+            }
+            guard (200..<300).contains(http.statusCode), !data.isEmpty else {
+                return .failed("HTTP \(http.statusCode)", fallback: current)
+            }
+
+            // Validate AES-256-GCM signature before accepting downloaded bytes
+            let plainRemote = try decryptBundledAsset(data)
+            let remotePlainSHA = sha256Hex(plainRemote)
+            let newETag = http.value(forHTTPHeaderField: "ETag")
+            let existingCachedSHA = defaults.string(forKey: cachedPlainSHAKey)
+
+            defaults.set(Date(), forKey: lastCheckedAtKey)
+            if let commitInfo {
+                defaults.set(commitInfo.sha, forKey: cachedCommitKey)
+            }
+            if let newETag {
+                defaults.set(newETag, forKey: cachedETagKey)
+            }
+
+            if !bundledSHA.isEmpty && remotePlainSHA == bundledSHA {
+                clearOnlineCache(target: target)
+                if let commitInfo {
+                    defaults.set(commitInfo.sha, forKey: cachedCommitKey)
+                }
+                if let newETag {
+                    defaults.set(newETag, forKey: cachedETagKey)
+                }
+                log("aov-patch: online payload matches bundled IPA (\(remotePlainSHA.prefix(8)))")
+                return .upToDate(currentPayloadStatus(target: target))
+            }
+
+            if existingCachedSHA == remotePlainSHA,
+               let cachedURL = cachedOnlineAssetURL(target: target),
+               FileManager.default.fileExists(atPath: cachedURL.path) {
+                log("aov-patch: online payload already cached (\(remotePlainSHA.prefix(8)))")
+                return .upToDate(currentPayloadStatus(target: target))
+            }
+
+            guard let destURL = cachedOnlineAssetURL(target: target) else {
+                return .failed("Unavailable storage path", fallback: current)
+            }
+            try FileManager.default.createDirectory(
+                at: destURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try data.write(to: destURL, options: .atomic)
+            defaults.set(remotePlainSHA, forKey: cachedPlainSHAKey)
+            defaults.set(commitInfo?.date ?? Date(), forKey: cachedUpdatedAtKey)
+            log("aov-patch: downloaded & verified online payload (\(plainRemote.count) bytes, sha=\(remotePlainSHA.prefix(8)))")
+            return .updated(currentPayloadStatus(target: target))
+        } catch {
+            log("aov-patch: online update check failed — \(error.localizedDescription)")
+            return .failed(error.localizedDescription, fallback: current)
+        }
+    }
+}
+
+private actor OnlineSyncCoordinator {
+    static let shared = OnlineSyncCoordinator()
+    private var inFlightTask: Task<AOVOnlineSyncResult, Never>?
+
+    func run(target: AOVPatchTarget, force: Bool, timeout: TimeInterval) async -> AOVOnlineSyncResult {
+        if let existing = inFlightTask {
+            return await existing.value
+        }
+        let task = Task {
+            await AOVPatchService.performOnlineSync(target: target, force: force, timeout: timeout)
+        }
+        inFlightTask = task
+        let result = await task.value
+        inFlightTask = nil
+        return result
     }
 }

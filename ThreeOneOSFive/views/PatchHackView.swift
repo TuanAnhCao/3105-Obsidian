@@ -24,6 +24,7 @@ struct PatchHackView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var appState: AppState
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
+    @AppStorage(AOVPatchService.onlineUpdateEnabledKey) private var onlineUpdateEnabled = true
 
     @State private var selectedTargetIDs: Set<String> = [AOVPatchTarget.aovVN.id]
     @State private var inspection = AOVTargetInspection(
@@ -33,6 +34,10 @@ struct PatchHackView: View {
     )
     @State private var isScanning = false
     @State private var isWorking = false
+    @State private var isCheckingOnline = false
+    @State private var onlineStatus = AOVPatchService.currentPayloadStatus()
+    @State private var onlineNote: String?
+    @State private var didInitialOnlineCheck = false
     @State private var overlay: PatchHackOverlay?
     @State private var notice: PatchHackNotice?
 
@@ -102,6 +107,7 @@ struct PatchHackView: View {
                         heroCard
                         targetsCard
                         actionButtons
+                        onlineUpdateCard
                         infoCard
                     }
                     .padding(.horizontal, 16)
@@ -112,6 +118,9 @@ struct PatchHackView: View {
                 }
                 .refreshable {
                     await refreshInspectionAsync()
+                    if onlineUpdateEnabled {
+                        await checkOnlineUpdate(force: true, silent: true)
+                    }
                 }
             }
         }
@@ -126,6 +135,17 @@ struct PatchHackView: View {
         .tint(PatchHackPalette.neon)
         .onAppear {
             refreshInspection()
+            onlineStatus = AOVPatchService.currentPayloadStatus()
+            if onlineUpdateEnabled && !didInitialOnlineCheck {
+                didInitialOnlineCheck = true
+                Task {
+                    await checkOnlineUpdate(force: false, silent: true)
+                }
+            }
+        }
+        .onChange(of: onlineUpdateEnabled) { _ in
+            onlineStatus = AOVPatchService.currentPayloadStatus()
+            onlineNote = nil
         }
         .alert(item: $notice) { item in
             Alert(
@@ -554,6 +574,103 @@ struct PatchHackView: View {
         }
     }
 
+    private var onlineSourceLabel: String {
+        if !onlineUpdateEnabled {
+            return language.text("patch_hack.online_source_bundled", onlineStatus.versionLabel)
+        }
+        switch onlineStatus.source {
+        case .cachedOnline:
+            return language.text("patch_hack.online_source_remote", onlineStatus.versionLabel)
+        case .bundled:
+            return language.text("patch_hack.online_source_bundled", onlineStatus.versionLabel)
+        }
+    }
+
+    private var onlineUpdateCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(PatchHackPalette.neonDim)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                        )
+                    Image(systemName: "icloud.and.arrow.down.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(PatchHackPalette.neon)
+                }
+                .frame(width: 34, height: 34)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(language.text("patch_hack.online_title"))
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(PatchHackPalette.textPrimary)
+                    Text(onlineSourceLabel)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(PatchHackPalette.neon)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 6)
+
+                Toggle("", isOn: $onlineUpdateEnabled)
+                    .labelsHidden()
+                    .tint(PatchHackPalette.neon)
+            }
+
+            HStack(spacing: 10) {
+                Text(onlineNote ?? language.text(onlineUpdateEnabled ? "patch_hack.online_auto_desc" : "patch_hack.online_off_desc"))
+                    .font(.caption)
+                    .foregroundStyle(PatchHackPalette.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 6)
+
+                Button {
+                    Task {
+                        await checkOnlineUpdate(force: true, silent: false)
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if isCheckingOnline {
+                            ProgressView()
+                                .controlSize(.mini)
+                                .tint(PatchHackPalette.neon)
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.caption.weight(.bold))
+                        }
+                        Text(language.text(isCheckingOnline ? "patch_hack.online_checking" : "patch_hack.online_check_btn"))
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(PatchHackPalette.neon)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(PatchHackPalette.neonDim)
+                            .overlay(
+                                Capsule(style: .continuous)
+                                    .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isCheckingOnline || isWorking)
+            }
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(PatchHackPalette.card)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(PatchHackPalette.cardBorder, lineWidth: 1)
+                )
+        )
+    }
+
     private var infoCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(language.text("patch_hack.info_title"))
@@ -790,18 +907,66 @@ struct PatchHackView: View {
         }
     }
 
+    @MainActor
+    private func checkOnlineUpdate(force: Bool, silent: Bool) async {
+        guard !isCheckingOnline else { return }
+        isCheckingOnline = true
+        if !silent {
+            onlineNote = language.text("patch_hack.online_checking")
+        }
+        let result = await AOVPatchService.syncOnlinePayload(force: force, timeout: 6.0)
+        isCheckingOnline = false
+        switch result {
+        case .updated(let status):
+            onlineStatus = status
+            onlineNote = language.text("patch_hack.online_updated_msg", status.versionLabel)
+        case .upToDate(let status):
+            onlineStatus = status
+            if !silent {
+                onlineNote = language.text("patch_hack.online_uptodate_msg")
+            }
+        case .disabled(let status):
+            onlineStatus = status
+        case .failed(_, let fallback):
+            onlineStatus = fallback
+            if !silent {
+                onlineNote = language.text("patch_hack.online_failed_msg")
+            }
+        }
+    }
+
     private func applySelectedPatch() {
         guard !isWorking, selectedTargetIDs.contains(AOVPatchTarget.aovVN.id) else { return }
         isWorking = true
-        overlay = .loading(language.text("patch_hack.loading_patch"))
-        DispatchQueue.global(qos: .userInitiated).async {
-            let outcome: Result<AOVPatchOutcome, Error> = Result {
-                try AOVPatchService.apply()
+        let useOnline = onlineUpdateEnabled
+        overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
+        Task {
+            if useOnline {
+                let syncResult = await AOVPatchService.syncOnlinePayload(force: false, timeout: 4.5)
+                await MainActor.run {
+                    switch syncResult {
+                    case .updated(let status):
+                        onlineStatus = status
+                        onlineNote = language.text("patch_hack.online_updated_msg", status.versionLabel)
+                    case .upToDate(let status), .disabled(let status):
+                        onlineStatus = status
+                    case .failed(_, let fallback):
+                        onlineStatus = fallback
+                    }
+                }
             }
-            let updatedInspection = AOVPatchService.inspect()
-            DispatchQueue.main.async {
+            let (outcome, updatedInspection, refreshedStatus) = await Task.detached(priority: .userInitiated) {
+                let applyResult: Result<AOVPatchOutcome, Error> = Result {
+                    try AOVPatchService.apply()
+                }
+                let inspected = AOVPatchService.inspect()
+                let status = AOVPatchService.currentPayloadStatus()
+                return (applyResult, inspected, status)
+            }.value
+            await MainActor.run {
                 isWorking = false
                 inspection = updatedInspection
+                onlineStatus = refreshedStatus
                 switch outcome {
                 case .success:
                     overlay = .patchSuccess
